@@ -150,3 +150,12 @@ body[data-mushaf=md] .sura .ar{line-height:2.1;padding-top:4px}
 .clock b{font-size:16px;font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
 @media(max-width:600px){.clock span{display:none}.clock{padding:5px 10px}}
 .nw{white-space:nowrap}
+.cb{padding:12px 16px 14px}
+.cb .flow{margin:0;line-height:2.1}
+.cb .arab.flow{direction:rtl;text-align:justify;text-align-last:right}
+.cb .ok.flow{font-size:17px;line-height:1.7;font-style:normal;color:var(--ink)}
+.cb>.ref{margin:10px 0 0;text-align:center;color:light-dark(#7a1f2b,#e8a9b2)}
+.cb .ok.ref{font-size:16px}
+.meal{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:15.5px;line-height:1.65}
+.meal b{display:block;color:var(--mut);font-size:13px;letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px}
+.meal p{margin:0 0 6px}.meal .ref{font-style:italic;color:var(--mut)}

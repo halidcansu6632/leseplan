@@ -163,7 +163,13 @@ const cToday=()=>days(PL.c_start,today())+1;
 const babsOf=d=>{const s=((d-1)*5)%100+1;return[s,s+1,s+2,s+3,s+4]};
 const roundOf=d=>Math.floor((d-1)/20)+1;
 const cMissed=()=>{const r=[];for(let d=1;d<cToday();d++)if(!S.c.d[d])r.push(d);return r};
-function cLine(x,i){return '<li>'+(P.cv.s==='a'?'<div class="arab">'+esc(x.a[i])+'</div>':'<div class="ok" lang="tr">'+esc(x.o[i])+'</div>')+(P.cv.m?'<div class="mm" lang="tr">'+esc(x.m[i])+'</div>':'')+'</li>'}
+function cBab(x,title,id,ref){
+  const n=x.a.length,body=ref?n-1:n,ar=P.cv.s==='a',src=ar?x.a:x.o,cls=ar?'arab':'ok',L=ar?'':' lang="tr"',sep=ar?' ':', ';
+  let h='<div class="bab"'+(id?' id="'+id+'"':'')+'><h4><span>'+title+'</span></h4><div class="cb">';
+  h+='<p class="'+cls+' flow"'+L+'>'+src.slice(0,body).map(esc).join(sep)+'</p>';
+  if(ref)h+='<p class="'+cls+' ref"'+L+'>'+esc(src[n-1])+'</p>';
+  if(P.cv.m){h+='<div class="meal" lang="tr"><b>Bedeutung</b><p>'+x.m.slice(0,body).map(esc).join(' ')+'</p>';if(ref)h+='<p class="ref">'+esc(x.m[n-1])+'</p>';h+='</div>'}
+  return h+'</div></div>'}
 async function cShow(d){
   cView=Math.max(1,d||cView||1);
   const t=cToday(),bs=babsOf(cView),read=S.c.d[cView],miss=cMissed();
@@ -184,8 +190,7 @@ async function cShow(d){
   cGrid();
   try{if(!cev)cev=await getJSON('data/cevsen.json')}catch(e){$('cText').innerHTML='<div class="loading">Cevşen konnte nicht geladen werden.</div>';return}
   $('cText').innerHTML=bs.map(b=>{const x=cev[b-1],len=x.a.length;
-    let li='';for(let i=0;i<len;i++)li+=cLine(x,i);
-    return '<div class="bab" id="bab'+b+'"><h4><span>Bâb '+b+'</span></h4><ol>'+li+'</ol></div>'}).join('')+(bs.includes(100)&&cev[100]?'<div class="bab"><h4><span>Schlussgebet</span></h4><ol class="dua">'+cev[100].a.map((_,i)=>cLine(cev[100],i)).join('')+'</ol></div>':'');
+    return cBab(x,'Bâb '+b,'bab'+b,true)}).join('')+(bs.includes(100)&&cev[100]?cBab(cev[100],'Schlussgebet','',false):'');
 }
 function cGrid(){
   const r=roundOf(cView),base=(r-1)*20,t=cToday();
