@@ -396,4 +396,9 @@ renderTabs();renderToday();route();pull();
 let last=today();
 setInterval(()=>{if(today()!==last){last=today();queue=[];kView=Math.max(1,kToday());cView=Math.max(1,cToday());renderToday();route()}},60000);
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&A)pull()});
+// ---------- Uhr: Zeit auf der Seite ----------
+{const t0=Date.now(),el=$('clock');
+ const tick=()=>{const s=Math.floor((Date.now()-t0)/1000),h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;
+  el.textContent=(h?h+':'+pad(m):m)+':'+pad(x)};
+ tick();setInterval(tick,1000)}
 }
