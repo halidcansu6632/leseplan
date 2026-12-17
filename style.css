@@ -149,3 +149,4 @@ body[data-mushaf=md] .sura .ar{line-height:2.1;padding-top:4px}
 .clock{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:6px 12px;font-size:14px;color:#f7eeef;white-space:nowrap}
 .clock b{font-size:16px;font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
 @media(max-width:600px){.clock span{display:none}.clock{padding:5px 10px}}
+.nw{white-space:nowrap}

@@ -38,6 +38,7 @@ window.LESEPLAN_CONFIG = {
 Im Reiter **Verwaltung**:
 
 - **Fortschritt:** Wer hat heute die Seite und die Bâb gelesen, wie viele Tage hat jede Person insgesamt geschafft, wie viele Wörter gelernt, wann war sie zuletzt aktiv.
+- **Zeit auf der Seite:** wie lange jede Person heute, in den letzten 7 Tagen und insgesamt angemeldet auf der Seite war. Gezählt wird nur, solange die Seite sichtbar geöffnet ist. Nach 15 Minuten ohne Tippen oder Scrollen hört die Zählung auf.
 - **Neuen Benutzer anlegen:** Benutzernamen eingeben, das Passwort wird vorgeschlagen. Danach erscheint ein Text mit Seite, Benutzername und Passwort zum Kopieren und Weiterschicken.
 - **Benutzer verwalten:** Benutzernamen ändern, neues Passwort setzen, Zugang sperren oder entsperren, Benutzer löschen. Wer gesperrt wird oder ein neues Passwort bekommt, wird sofort abgemeldet.
 - **Gemeinsamer Plan:** Startdatum für Koran und Cevşen. Am Starttag ist Seite 1 bzw. Bâb 1–5 dran, dann jeden Tag eine Seite und fünf Bâb weiter. Nach 604 Tagen beginnt der nächste Hatim, nach 20 Tagen der nächste Cevşen-Durchgang.

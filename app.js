@@ -31,7 +31,7 @@ let A=api?store.get(KEY+'-auth',null):null;   // {token,is_host,username}
 const PLAN_DEFAULT={k_start:today(),c_start:today()};
 let PL=store.get(KEY+'-plan',PLAN_DEFAULT);
 const sKey=()=>KEY+'-s-'+(A?A.username:'solo');
-const fresh=()=>({v:2,t:0,k:{d:{}},c:{d:{}},w:{cards:{},log:{}}});
+const fresh=()=>({v:2,t:0,k:{d:{}},c:{d:{}},w:{cards:{},log:{}},tm:{}});
 let S=Object.assign(fresh(),store.get(sKey(),{}));
 const P=Object.assign({mode:'both',lang:'de',fs:30,cfs:26,mushaf:'tr',cv:{s:'a',m:1}},store.get(KEY+'-p',{}));
 if(!P.cv||!P.cv.s)P.cv={s:P.cv&&!P.cv.a&&P.cv.o?'o':'a',m:1};
@@ -53,6 +53,7 @@ async function pull(){
     renderTabs();renderToday();route();
   }catch(e){syncMsg='Server gerade nicht erreichbar: '+e.message}
 }
+const fmtDur=s=>{if(s>0&&s<60)return'< 1 Min';const m=Math.floor(s/60),h=Math.floor(m/60);return h?h+' Std '+(m%60)+' Min':m+' Min'};
 function logoutLocal(){A=null;store.set(KEY+'-auth',null);renderTabs();route()}
 
 // ---------- Koran: gemeinsamer Plan, ein Tag = eine Seite ----------
@@ -252,7 +253,8 @@ function progressOf(d){
   const kt=kToday(),ct=cToday(),kd=d?.k?.d||{},cd=d?.c?.d||{};
   const kDue=Math.max(0,kt),cDue=Math.max(0,ct);
   const kRead=Object.keys(kd).filter(x=>+x<=kt).length,cRead=Object.keys(cd).filter(x=>+x<=ct).length;
-  return{kToday:!!kd[kt],kRead,kDue,cToday:!!cd[ct],cRead,cDue,w:wKnownOf(d?.w).length};
+  const tm=d?.tm||{};
+  return{kToday:!!kd[kt],kRead,kDue,cToday:!!cd[ct],cRead,cDue,w:wKnownOf(d?.w).length,tToday:tm[today()]||0,tWeek:Object.entries(tm).filter(([x])=>x>addDays(today(),-7)).reduce((a,[,v])=>a+v,0),tAll:Object.values(tm).reduce((a,v)=>a+v,0)};
 }
 async function aShow(){
   const b=$('aBody');
@@ -263,9 +265,9 @@ async function aShow(){
   const yes='<span class="yes">gelesen</span>',no='<span class="no">offen</span>';
   b.innerHTML=
   '<div class="row big-row"><div><div class="big2">'+kOk+' von '+members.length+'</div><span class="sub">haben heute Seite '+pageOf(Math.max(1,kToday()))+' gelesen</span></div><div><div class="big2">'+cOk+' von '+members.length+'</div><span class="sub">haben heute ihre 5 Bâb gelesen</span></div></div>'+
-  '<h3>Fortschritt</h3><div class="scroll"><table class="stack"><thead><tr><th>Benutzer</th><th>Koran heute</th><th class="num">Koran gesamt</th><th>Cevşen heute</th><th class="num">Cevşen gesamt</th><th class="num">Wörter</th><th>Zuletzt aktiv</th></tr></thead><tbody>'+
-  rows.map(u=>'<tr'+(u.active?'':' class="off"')+'><td><b>'+esc(u.username)+'</b>'+(u.is_host?' (Host)':'')+(u.active?'':' · gesperrt')+'</td><td>'+(u.p.kToday?yes:no)+'</td><td class="num">'+u.p.kRead+' / '+u.p.kDue+'</td><td>'+(u.p.cToday?yes:no)+'</td><td class="num">'+u.p.cRead+' / '+u.p.cDue+'</td><td class="num">'+u.p.w+'</td><td>'+(u.last_seen?esc(fmt(u.last_seen.slice(0,10))):'noch nie')+'</td></tr>').join('')+'</tbody></table></div>'+
-  '<p class="sub">„Koran gesamt“: gelesene Seiten von den bisher fälligen. „Cevşen gesamt“: gelesene Tage (je 5 Bâb) von den bisher fälligen.</p>'+
+  '<h3>Fortschritt</h3><div class="scroll"><table class="stack"><thead><tr><th>Benutzer</th><th>Koran heute</th><th class="num">Koran gesamt</th><th>Cevşen heute</th><th class="num">Cevşen gesamt</th><th class="num">Wörter</th><th class="num">Zeit heute</th><th class="num">Zeit 7 Tage</th><th class="num">Zeit gesamt</th><th>Zuletzt aktiv</th></tr></thead><tbody>'+
+  rows.map(u=>'<tr'+(u.active?'':' class="off"')+'><td><b>'+esc(u.username)+'</b>'+(u.is_host?' (Host)':'')+(u.active?'':' · gesperrt')+'</td><td>'+(u.p.kToday?yes:no)+'</td><td class="num">'+u.p.kRead+' / '+u.p.kDue+'</td><td>'+(u.p.cToday?yes:no)+'</td><td class="num">'+u.p.cRead+' / '+u.p.cDue+'</td><td class="num">'+u.p.w+'</td><td class="num nw">'+fmtDur(u.p.tToday)+'</td><td class="num nw">'+fmtDur(u.p.tWeek)+'</td><td class="num nw">'+fmtDur(u.p.tAll)+'</td><td>'+(u.last_seen?esc(fmt(u.last_seen.slice(0,10))):'noch nie')+'</td></tr>').join('')+'</tbody></table></div>'+
+  '<p class="sub">„Koran gesamt“: gelesene Seiten von den bisher fälligen. „Cevşen gesamt“: gelesene Tage (je 5 Bâb) von den bisher fälligen. „Zeit“: wie lange die Person angemeldet auf der Seite war. Gezählt wird nur, solange die Seite offen und sichtbar ist. Nach 15 Minuten ohne Tippen, Scrollen oder Tastendruck hört die Zählung auf. Die Zeit wird etwa jede Minute gespeichert.</p>'+
   '<h3>Neuen Benutzer anlegen</h3><form id="aNew" class="row"><label>Benutzername <input type="text" id="aNU" maxlength="30" autocapitalize="none" spellcheck="false" placeholder="z. B. ayse"></label><label>Passwort <input type="text" id="aNP" maxlength="100" value="'+genPw()+'"></label><button class="go" type="submit">Anlegen</button></form><p class="err" id="aErr" role="alert"></p>'+
   (lastCreated?'<div class="note">Zugang für <b>'+esc(lastCreated.u)+'</b> angelegt. Schicke diese Daten an die Person:<div class="copy"><code id="aCred">'+esc('Seite: '+location.origin+location.pathname+'\nBenutzername: '+lastCreated.u+'\nPasswort: '+lastCreated.p)+'</code><button data-copy="aCred">Kopieren</button></div></div>':'')+
   '<h3>Benutzer verwalten</h3>'+rows.map(u=>'<details class="usr"><summary>'+esc(u.username)+(u.is_host?' (Host)':'')+(u.active?'':' · gesperrt')+(u.locked?' · nach Fehlversuchen kurz gesperrt':'')+'</summary><form data-uid="'+u.id+'" class="uform"><label>Benutzername <input type="text" name="u" maxlength="30" autocapitalize="none" spellcheck="false" value="'+esc(u.username)+'"></label><label>Neues Passwort <input type="text" name="p" maxlength="100" placeholder="leer lassen = unverändert"></label>'+(u.is_host?'<input type="hidden" name="a" value="1">':'<label class="chk"><input type="checkbox" name="a"'+(u.active?' checked':'')+'> Zugang aktiv</label>')+'<div class="row"><button class="go" type="submit">Speichern</button>'+(u.is_host?'':'<button type="button" class="danger" data-del="'+u.id+'">Löschen</button>')+'</div><p class="err"></p></form></details>').join('')+
@@ -396,6 +398,14 @@ renderTabs();renderToday();route();pull();
 let last=today();
 setInterval(()=>{if(today()!==last){last=today();queue=[];kView=Math.max(1,kToday());cView=Math.max(1,cToday());renderToday();route()}},60000);
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&A)pull()});
+// ---------- Zeit auf der Seite zählen (sieht der Host) ----------
+{let pend=0,last=Date.now(),act=Date.now(),who=null;const IDLE=15*60e3;
+ ['pointerdown','keydown','scroll','touchstart','wheel'].forEach(e=>addEventListener(e,()=>{act=Date.now()},{passive:true,capture:true}));
+ const tick=()=>{const n=Date.now(),dt=n-last;last=n;const u=A?A.username:null;if(u!==who){who=u;pend=0}if(document.visibilityState==='visible'&&A&&api&&n-act<IDLE&&dt>0&&dt<5000)pend+=dt};
+ const flush=()=>{const sec=Math.floor(pend/1000);if(sec<1||!A)return;pend-=sec*1000;S.tm=S.tm||{};const d=today();S.tm[d]=(S.tm[d]||0)+sec;save()};
+ setInterval(tick,1000);setInterval(flush,60000);
+ addEventListener('visibilitychange',()=>{tick();if(document.visibilityState==='hidden')flush();else{last=Date.now();act=Date.now()}});
+ addEventListener('pagehide',()=>{tick();flush()});}
 // ---------- Uhr: Zeit auf der Seite ----------
 {const t0=Date.now(),el=$('clock');
  const tick=()=>{const s=Math.floor((Date.now()-t0)/1000),h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;
