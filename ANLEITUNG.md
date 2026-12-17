@@ -1,8 +1,8 @@
 # Leseplan: Koran, Cevşen, Wörter
 
-Jeden Tag eine Seite Koran (604 Tage bis zum Hatim), fünf Bâb Cevşen (20 Tage pro Durchgang) und fünf neue arabische Wörter aus dem Koran. In einer Gruppe seht ihr gegenseitig, wie weit alle sind.
+Jeden Tag eine Seite Koran (604 Tage bis zum Hatim) und fünf Bâb Cevşen (20 Tage pro Durchgang), für alle nach demselben Plan. Dazu lernt jede Person für sich fünf neue arabische Wörter aus dem Koran am Tag. Du als Host siehst den Fortschritt aller, die anderen nur ihren eigenen.
 
-Die Seite besteht nur aus Dateien (HTML, CSS, JavaScript, JSON). Sie braucht keinen eigenen Server, nur einen Webspace. Ohne Gruppenfunktion läuft sie sofort, und jeder Fortschritt bleibt im jeweiligen Browser gespeichert.
+Die Seite besteht nur aus Dateien (HTML, CSS, JavaScript, JSON). Sie braucht keinen eigenen Server, nur einen Webspace. Ohne Datenbank läuft sie sofort, und jeder Fortschritt bleibt im jeweiligen Browser gespeichert.
 
 ## 1. Seite online stellen (GitHub Pages, kostenlos)
 
@@ -15,16 +15,14 @@ Netlify oder ein eigener Webspace gehen genauso: einfach alle Dateien hochladen.
 
 Wichtig: Die Datei `index.html` lässt sich nicht direkt per Doppelklick öffnen, weil der Browser dann die Daten nicht laden darf. Sie muss über eine Webadresse laufen. Zum Testen am eigenen Rechner reicht im Ordner der Befehl `python3 -m http.server`, danach http://localhost:8000 öffnen.
 
-## 2. Gruppenfunktion einrichten (Supabase, kostenlos)
+## 2. Host, Benutzer und gemeinsamer Plan (Supabase, kostenlos)
 
-Damit ihr euren Fortschritt teilen könnt, braucht die Seite eine kleine Datenbank.
+Alle lesen nach **einem gemeinsamen Plan**: An jedem Tag ist für alle dieselbe Koranseite und dieselben fünf Bâb Cevşen dran. Den Plan und die Benutzer verwaltest du als **Host**. Der Wortschatz bleibt für jede Person persönlich.
 
-1. Lege auf https://supabase.com ein kostenloses Konto und ein neues Projekt an (Region zum Beispiel Frankfurt).
-2. Öffne im Projekt links den „SQL Editor“, füge den kompletten Inhalt der Datei `setup.sql` ein und klicke auf „Run“.
-3. Öffne „Project Settings“ → „API“ (bzw. „Data API“ und „API Keys“). Kopiere:
-   - die **Project URL** (sieht aus wie `https://abcdefgh.supabase.co`)
-   - den **anon public** Schlüssel (ein langer Text, beginnt meist mit `eyJ`) oder den neuen **publishable** Schlüssel (`sb_publishable_…`)
-4. Trage beides in `config.js` ein:
+1. Lege auf https://supabase.com ein kostenloses Konto und ein **eigenes Projekt nur für den Leseplan** an (Region zum Beispiel Frankfurt).
+2. Öffne im Projekt links den „SQL Editor“, füge den kompletten Inhalt von `setup.sql` ein und klicke auf „Run“.
+3. Öffne „Project Settings“ → „API“ (bzw. „Data API“ und „API Keys“). Kopiere die **Project URL** (`https://abcdefgh.supabase.co`) und den **anon public** Schlüssel (`eyJ…`) oder den **publishable** Schlüssel (`sb_publishable_…`).
+4. Trage beides in `config.js` ein und lade die Datei wieder hoch:
 
 ```js
 window.LESEPLAN_CONFIG = {
@@ -33,17 +31,31 @@ window.LESEPLAN_CONFIG = {
 };
 ```
 
-5. Lade die geänderte `config.js` wieder hoch.
+5. Öffne die Seite. Beim ersten Aufruf fragt sie nach dem **Host**: Lege dort sofort deinen eigenen Benutzernamen und ein Passwort fest. Danach kann niemand sonst mehr Host werden.
 
-Danach im Reiter „Gruppe“ auf „Gruppe gründen“ tippen, Namen eingeben und den Einladungslink an Freunde und Familie schicken.
+### Als Host
 
-### Wie die Gruppe funktioniert
+Im Reiter **Verwaltung**:
 
-- Jede Person liest nach ihrem eigenen Plan. Die Gruppenseite zeigt alle Mitglieder mit gelesenen Koranseiten, Cevşen-Bâb und gelernten Wörtern, dazu die Summe („gemeinsam 2 Hatim“).
-- Jede Person bekommt einen **persönlichen Link**. Wer ihn auf dem Handy und am Laptop öffnet, hat überall denselben Stand. Diesen Link nicht weitergeben.
-- Der öffentliche Schlüssel in `config.js` darf im Code stehen. Die Datenbank erlaubt damit nur die vier Funktionen aus `setup.sql`: Gruppe ansehen, eigenen Stand laden, eigenen Stand speichern, Gruppe verlassen. Niemand kann den Stand eines anderen ändern.
-- Wer den Einladungslink hat, kann die Namen und den Fortschritt der Gruppe sehen. Teilt ihn also nur mit Leuten, die mitlesen sollen.
-- Supabase pausiert kostenlose Projekte nach etwa einer Woche ohne Nutzung. Wenn ihr täglich lest, passiert das nicht. Falls doch, im Supabase-Dashboard auf „Restore“ klicken.
+- **Fortschritt:** Wer hat heute die Seite und die Bâb gelesen, wie viele Tage hat jede Person insgesamt geschafft, wie viele Wörter gelernt, wann war sie zuletzt aktiv.
+- **Neuen Benutzer anlegen:** Benutzernamen eingeben, das Passwort wird vorgeschlagen. Danach erscheint ein Text mit Seite, Benutzername und Passwort zum Kopieren und Weiterschicken.
+- **Benutzer verwalten:** Benutzernamen ändern, neues Passwort setzen, Zugang sperren oder entsperren, Benutzer löschen. Wer gesperrt wird oder ein neues Passwort bekommt, wird sofort abgemeldet.
+- **Gemeinsamer Plan:** Startdatum für Koran und Cevşen. Am Starttag ist Seite 1 bzw. Bâb 1–5 dran, dann jeden Tag eine Seite und fünf Bâb weiter. Nach 604 Tagen beginnt der nächste Hatim, nach 20 Tagen der nächste Cevşen-Durchgang.
+
+### Als Mitglied
+
+- Anmelden mit Benutzername und Passwort vom Host.
+- Jede Person sieht nur ihren eigenen Fortschritt. Verpasste Tage werden rot markiert und lassen sich nachholen.
+- Unter „Konto“ kann jede Person ihr Passwort ändern und sich abmelden.
+- Mushaf (türkisch oder Medina), Übersetzung (Deutsch, Türkisch, Englisch, Russisch) und Schriftgröße stellt jede Person auf der Koranseite selbst ein. Die Seitenzahl ist in beiden Mushafs dieselbe.
+
+### Sicherheit
+
+- Der öffentliche Schlüssel in `config.js` darf im Code stehen. Die Tabellen sind von außen nicht lesbar; die Seite kann nur die Funktionen aus `setup.sql` aufrufen, und jede prüft das Login.
+- Passwörter werden nur verschlüsselt (bcrypt) gespeichert. Nach 8 falschen Versuchen ist ein Zugang 15 Minuten gesperrt.
+- Supabase pausiert kostenlose Projekte nach etwa einer Woche ohne Nutzung. Wenn ihr täglich lest, passiert das nicht. Falls doch: im Supabase-Dashboard auf „Restore“ klicken.
+
+Ohne Supabase läuft die Seite auch, dann allerdings ohne Host und Benutzer: Jeder Fortschritt bleibt im jeweiligen Browser, und das Startdatum stellt man unter „Konto“ selbst ein.
 
 ## 3. Aufs Handy holen
 
@@ -55,8 +67,8 @@ Die Seite im Handy-Browser öffnen und „Zum Home-Bildschirm hinzufügen“ wä
 |---|---|---|
 | Koran, türkischer Mushaf (Diyanet), Seitenaufteilung | Diyanet İşleri Başkanlığı, aufbereitet in github.com/alperenugus/Kuran | CC BY 4.0, Quellenangabe nötig |
 | Koran, Medina-Mushaf | Tanzil, über github.com/fawazahmed0/quran-api | Text unverändert |
-| Deutsche Übersetzung | A. S. F. Bubenheim und N. Elyas (über Tanzil) | nur nicht-kommerziell, mit Quellenangabe |
-| Türkische Übersetzung | Diyanet İşleri (über Tanzil) | nur nicht-kommerziell, mit Quellenangabe |
+| Übersetzungen | Deutsch: A. S. F. Bubenheim und N. Elyas; Türkisch: Diyanet İşleri; Englisch: Saheeh International; Russisch: Elmir Kuliev (alle über Tanzil) | nur nicht-kommerziell, mit Quellenangabe |
+| Arabische Schrift | Scheherazade New von SIL, in `fonts/` | SIL Open Font License (`fonts/OFL.txt`); Kesra unter Şedde steht unter dem Buchstaben |
 | Wort für Wort, Wortschatz | Quranic Universal Library (Tarteel); türkische Fassung überarbeitet in github.com/furkancemalcaliskan/qul-turkish-wbw-translation | Lizenz laut QUL ungeklärt |
 | Cevşen-i Kebîr (Arabisch, Okunuş, Meal) | github.com/sadikerd/cevsen-listesi | ohne Lizenzangabe; das Projekt nennt sich „nur für interne Nutzung“. Vor einer öffentlichen Weitergabe beim Autor nachfragen oder durch eine eigene Quelle ersetzen |
 
@@ -67,8 +79,10 @@ Der Wortschatz besteht aus den 500 häufigsten Wortformen im Koran (sie machen e
 ## Dateien
 
 - `index.html`, `style.css`, `app.js`: die Seite
-- `config.js`: Zugangsdaten für die Gruppe
+- `config.js`: Zugangsdaten für die Datenbank (Supabase)
 - `setup.sql`: Datenbank für Supabase
 - `data/tr/`, `data/md/`: Koranseiten (türkischer und Medina-Mushaf), je 20 Seiten pro Datei
+- `data/t/de|tr|en|ru/`: Übersetzungen pro Sure
+- `fonts/`: arabische Schrift
 - `data/w/`: Wort-für-Wort-Daten pro Sure
 - `data/cevsen.json`, `data/vocab.json`: Cevşen und Wortschatz

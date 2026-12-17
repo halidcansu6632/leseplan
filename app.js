@@ -3,180 +3,195 @@
 const $=id=>document.getElementById(id);
 const pad=(n,l=2)=>String(n).padStart(l,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
-const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const parse=s=>{const[y,m,d]=String(s).slice(0,10).split('-').map(Number);return new Date(y,m-1,d)};
 const days=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
 const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
 const fmt=s=>parse(s).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'});
+const fmtShort=s=>parse(s).toLocaleDateString('de-DE',{day:'numeric',month:'short'});
 const arNum=n=>String(n).replace(/\d/g,c=>'٠١٢٣٤٥٦٧٨٩'[c]);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>iso(new Date());
-const rnd=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,b=>'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%56]).join('')};
+const smooth=()=>matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth';
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const cache={};
 const getJSON=u=>cache[u]||(cache[u]=fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).catch(e=>{delete cache[u];throw e}));
 const streakOf=dates=>{const ds=new Set(dates);let d=today(),n=0;if(!ds.has(d))d=addDays(d,-1);while(ds.has(d)){n++;d=addDays(d,-1)}return n};
+const genPw=()=>{const a=new Uint8Array(8);crypto.getRandomValues(a);return Array.from(a,b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('')};
 
-// ---------- Zustand ----------
-const KEY='leseplan';
-const fresh=()=>({v:1,t:0,mushaf:'tr',k:{start:today(),done:{}},c:{start:today(),rounds:0,done:{},log:{}},w:{start:today(),cards:{},log:{}}});
-let S=Object.assign(fresh(),store.get(KEY,{}));
-const P=Object.assign({mode:'both',lang:'de',fs:30,cv:{a:1,o:1,m:0}},store.get(KEY+'-p',{}));
-let G=store.get(KEY+'-g',null); // {g,k,name}
-const savePrefs=()=>store.set(KEY+'-p',P);
-let syncTimer=null;
-function save(){S.t=Date.now();store.set(KEY,S);renderToday();if(G&&api){clearTimeout(syncTimer);syncTimer=setTimeout(push,1200)}}
-
-// ---------- Gruppe (Supabase) ----------
+// ---------- Konfiguration, Anmeldung ----------
 const C=window.LESEPLAN_CONFIG||{};
-const api=C.supabaseUrl&&C.supabaseKey?async(fn,body)=>{
+const api=C.supabaseUrl&&C.supabaseKey?async(fn,body={})=>{
   const r=await fetch(C.supabaseUrl.replace(/\/$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:C.supabaseKey,...(C.supabaseKey.startsWith('eyJ')?{Authorization:'Bearer '+C.supabaseKey}:{})},body:JSON.stringify(body)});
-  const txt=await r.text();if(!r.ok){let m=txt;try{m=JSON.parse(txt).message||txt}catch(e){}throw new Error(m)}
+  const txt=await r.text();
+  if(!r.ok){let m=txt;try{m=JSON.parse(txt).message||txt}catch(e){}if(/neu anmelden/.test(m))logoutLocal();throw new Error(m)}
   return txt?JSON.parse(txt):null;
 }:null;
-let syncState='';
-function setSync(s){syncState=s;const el=$('sSync');if(el)el.textContent=s}
-async function push(){
-  if(!G||!api)return;
-  try{G.id=await api('khatm_save',{g:G.g,k:G.k,n:G.name,d:S});store.set(KEY+'-g',G);setSync('Mit deiner Gruppe synchronisiert.')}
-  catch(e){setSync('Synchronisieren fehlgeschlagen: '+e.message)}
-}
+const KEY='leseplan2';
+let A=api?store.get(KEY+'-auth',null):null;   // {token,is_host,username}
+const PLAN_DEFAULT={k_start:today(),c_start:today()};
+let PL=store.get(KEY+'-plan',PLAN_DEFAULT);
+const sKey=()=>KEY+'-s-'+(A?A.username:'solo');
+const fresh=()=>({v:2,t:0,k:{d:{}},c:{d:{}},w:{cards:{},log:{}}});
+let S=Object.assign(fresh(),store.get(sKey(),{}));
+const P=Object.assign({mode:'both',lang:'de',fs:30,cfs:26,mushaf:'tr',cv:{a:1,o:1,m:0}},store.get(KEY+'-p',{}));
+const savePrefs=()=>store.set(KEY+'-p',P);
+let syncTimer=null,syncMsg='';
+function save(){S.t=Date.now();store.set(sKey(),S);renderToday();if(A&&api){clearTimeout(syncTimer);syncTimer=setTimeout(push,1000)}}
+async function push(){try{await api('lp_save',{tok:A.token,d:S});syncMsg='Gespeichert und mit deinem Konto abgeglichen.'}catch(e){syncMsg='Speichern auf dem Server fehlgeschlagen: '+e.message}}
 async function pull(){
-  if(!G||!api)return;
+  if(!A||!api)return;
   try{
-    const r=await api('khatm_me',{k:G.k});const me=r&&r[0];
-    if(me){G.id=me.id;if(me.name)G.name=me.name;store.set(KEY+'-g',G);
-      if(me.data&&(me.data.t||0)>(S.t||0)){S=Object.assign(fresh(),me.data);store.set(KEY,S);rerender()}
-      else if((S.t||0)>(me.data?.t||0))push();
-      setSync('Mit deiner Gruppe synchronisiert.');}
-    else push();
-  }catch(e){setSync('Gruppe gerade nicht erreichbar: '+e.message)}
+    const me=await api('lp_me',{tok:A.token});if(!me)return;
+    A.is_host=me.is_host;A.username=me.username;store.set(KEY+'-auth',A);
+    if(me.plan){const ch=me.plan.k_start!==PL.k_start||me.plan.c_start!==PL.c_start;PL=me.plan;store.set(KEY+'-plan',PL);if(ch){kView=Math.max(1,kToday());cView=Math.max(1,cToday())}}
+    const d=me.data;
+    S=Object.assign(fresh(),store.get(sKey(),{}));
+    if(d&&d.v===2&&(d.t||0)>(S.t||0)){S=Object.assign(fresh(),d);store.set(sKey(),S)}
+    else if((S.t||0)>(d?.t||0))push();
+    syncMsg='Mit deinem Konto abgeglichen.';
+    renderTabs();renderToday();route();
+  }catch(e){syncMsg='Server gerade nicht erreichbar: '+e.message}
 }
+function logoutLocal(){A=null;store.set(KEY+'-auth',null);renderTabs();route()}
 
-// ---------- Koran ----------
-let meta=null,view=1,tok=0;
-const K=()=>S.k;
-const kDoneN=()=>Object.keys(K().done).length;
-const kNext=()=>{for(let p=1;p<=604;p++)if(!K().done[p])return p;return null};
-const kDay=()=>Math.max(1,days(K().start,today())+1);
-const kTarget=()=>Math.min(kDay(),604);
-const dataDir=()=>'data/'+(S.mushaf==='md'?'md':'tr')+'/';
-async function loadMeta(){meta=await getJSON(dataDir()+'meta.json');document.documentElement.style.setProperty('--af',S.mushaf==='md'?'"Amiri Quran",serif':'"Scheherazade New",serif')}
+// ---------- Koran: gemeinsamer Plan, ein Tag = eine Seite ----------
+let meta=null,metaFor=null,kView=1,tok=0;
+const kToday=()=>days(PL.k_start,today())+1;
+const pageOf=d=>((d-1)%604)+1;
+const hatimOf=d=>Math.floor((d-1)/604)+1;
+const dateOf=(start,d)=>addDays(start,d-1);
+const kMissed=()=>{const r=[];for(let d=1;d<kToday();d++)if(!S.k.d[d])r.push(d);return r};
+const dataDir=()=>'data/'+(P.mushaf==='md'?'md':'tr')+'/';
+async function loadMeta(){if(metaFor!==P.mushaf){meta=await getJSON(dataDir()+'meta.json');metaFor=P.mushaf}document.body.dataset.mushaf=P.mushaf}
 const getPage=async p=>(await getJSON(dataDir()+pad(Math.floor((p-1)/20))+'.json'))[(p-1)%20];
 
 function kStats(){
-  const n=kDoneN();
-  $('kDay').textContent=Math.min(kDay(),604)+(kDay()>604?'+':'');
-  $('kDone').textContent=n;
-  $('kStreak').textContent=streakOf(Object.values(K().done));
-  $('kEnd').textContent=fmt(addDays(K().start,603));
-  $('kBar').style.width=(n/604*100)+'%';
+  const t=kToday();
+  $('kDay').textContent=t<1?'–':t;
+  $('kDone').textContent=Object.keys(S.k.d).length;
+  $('kStreak').textContent=streakOf(Object.values(S.k.d));
+  $('kMiss').textContent=kMissed().length;
   kGrid();
 }
 function kGrid(){
   if(!meta)return;
-  const t=kTarget(),rows={};
+  const h=hatimOf(kView),base=(h-1)*604,t=kToday(),rows={};
+  $('kGridTitle').textContent='Hatim '+h;
   for(let p=1;p<=604;p++)(rows[meta.j[p-1]]??=[]).push(p);
-  $('kGrid').innerHTML=Object.entries(rows).map(([j,ps])=>'<div class="juz"><span>Cüz '+j+'</span><div class="cells">'+ps.map(p=>'<button class="cell'+(K().done[p]?' r':p<=t?' t':'')+(p===view?' cur':'')+'" data-p="'+p+'" aria-label="Seite '+p+(K().done[p]?', gelesen':'')+'" title="Seite '+p+'"></button>').join('')+'</div></div>').join('');
+  $('kGrid').innerHTML=Object.entries(rows).map(([j,ps])=>'<div class="juz"><span>Cüz '+j+'</span><div class="cells">'+ps.map(p=>{const d=base+p,c=S.k.d[d]?'r':d<t?'m':d===t?'t':'';
+    return '<button class="cell '+c+(d===kView?' cur':'')+'" data-d="'+d+'" title="Seite '+p+', '+fmtShort(dateOf(PL.k_start,d))+'" aria-label="Seite '+p+', '+fmt(dateOf(PL.k_start,d))+(S.k.d[d]?', gelesen':'')+'"></button>'}).join('')+'</div></div>').join('');
 }
-async function kShow(p){
-  view=Math.min(604,Math.max(1,p||1));
-  const my=++tok,nx=kNext(),n=kDoneN(),t=kTarget(),read=K().done[view];
-  $('pTitle').textContent='Seite '+view;
-  $('kPrev').disabled=view<=1;$('kNext').disabled=view>=604;
+async function kShow(d){
+  kView=Math.max(1,d||1);
+  const my=++tok,t=kToday(),p=pageOf(kView),read=S.k.d[kView],miss=kMissed();
+  $('pTitle').textContent='Seite '+p;
+  $('kPrev').disabled=kView<=1;
   const m=$('kMark');
-  if(read){m.textContent='Als ungelesen markieren';m.disabled=false;m.className='';$('kInfo').textContent='Gelesen am '+fmt(read)}
-  else if(view===nx){m.textContent='Seite gelesen';m.disabled=false;m.className='go';$('kInfo').textContent=n>=t?'Du liest voraus, heute ist schon erledigt.':'Tag '+(n+1)+' von 604'}
-  else{m.textContent='Seite gelesen';m.disabled=true;m.className='go';$('kInfo').textContent='Lies zuerst Seite '+nx+'.'}
-  $('kNote').textContent=n>=604?'':(t-n>1&&view===nx)?'Du bist '+(t-n-1)+' Seite'+(t-n>2?'n':'')+' hinter dem Plan. Lies heute einfach etwas mehr.':(n>=t&&view===nx)?'Deine Seite für heute ist gelesen. Du kannst trotzdem schon weiterlesen.':'';
+  if(read){m.textContent='Als ungelesen markieren';m.disabled=false;m.className=''}
+  else if(kView>t){m.textContent='Gelesen';m.disabled=true;m.className='go'}
+  else{m.textContent='Gelesen';m.disabled=false;m.className='go'}
+  $('kInfo').textContent=read?'Gelesen am '+fmt(read):kView>t?'Ist am '+fmt(dateOf(PL.k_start,kView))+' dran':kView===t?'Die Seite für heute':'Verpasst am '+fmt(dateOf(PL.k_start,kView));
+  let note='';
+  if(t<1)note='Der gemeinsame Plan beginnt am '+fmt(PL.k_start)+'.';
+  else if(miss.length&&(kView===t&&read||!miss.includes(kView)))note='Du hast '+miss.length+' Seite'+(miss.length>1?'n':'')+' verpasst. <button class="link" data-goto-k="'+miss[0]+'">Seite '+pageOf(miss[0])+' nachholen</button>';
+  else if(kView===t&&read)note='Deine Seite für heute ist gelesen. Morgen ist Seite '+pageOf(t+1)+' dran.';
+  $('kNote').innerHTML=note;
   kGrid();
   $('kText').innerHTML='<div class="loading">Seite wird geladen …</div>';
   try{
-    if(!meta){await loadMeta();kGrid()}
-    const vs=await getPage(view);
-    let wb=null;
-    if(P.mode==='wbw'){const ss=[...new Set(vs.map(v=>v[0]))];wb={};await Promise.all(ss.map(async s=>{wb[s]=await getJSON('data/w/'+pad(s,3)+'.json')}))}
-    if(my===tok)kRender(vs,wb);
-  }catch(e){if(my===tok)$('kText').innerHTML='<div class="loading">Die Seite konnte nicht geladen werden. Bitte prüfe die Verbindung und versuche es erneut.</div>'}
+    await loadMeta();
+    const vs=await getPage(p),ss=[...new Set(vs.map(v=>v[0]))];
+    const tr={},wb={};
+    await Promise.all(ss.map(async s=>{if(P.mode!=='ar')tr[s]=await getJSON('data/t/'+P.lang+'/'+pad(s,3)+'.json');if(P.mode==='wbw')wb[s]=await getJSON('data/w/'+pad(s,3)+'.json')}));
+    let bism='';if(P.mode==='tl')bism=(await getJSON('data/t/'+P.lang+'/001.json'))[0];
+    if(my===tok){kRender(vs,tr,wb,bism);$('pSub').textContent='Tag '+kView+' · '+(hatimOf(kView)>1?'Hatim '+hatimOf(kView)+' · ':'')+'Cüz '+meta.j[p-1]+' · '+ss.map(s=>meta.s[s-1][0]).join(', ');kGrid()}
+  }catch(e){if(my===tok)$('kText').innerHTML='<div class="loading">Die Seite konnte nicht geladen werden. Bitte prüfe die Verbindung.</div>'}
 }
-function kRender(vs,wb){
-  const m=P.mode,tr=P.lang==='tr',L=tr?' lang="tr"':'';
-  const names=[...new Set(vs.map(v=>v[0]))].map(s=>meta.s[s-1][0]);
-  $('pSub').textContent='Cüz '+meta.j[view-1]+' · '+names.join(', ');
+function kRender(vs,tr,wb,bism){
+  const m=P.mode,L=' lang="'+P.lang+'"';
   document.documentElement.style.setProperty('--fs',P.fs+'px');
   let h='',run=[];
   const flush=()=>{if(run.length)h+='<div class="arab">'+run.join(' ')+'</div>';run=[]};
-  for(const[s,v,ar,de,trt,sj]of vs){
-    const tx=tr?trt:de;
+  for(const[s,v,ar,sj]of vs){
+    const tx=tr[s]?tr[s][v-1]:'';
     if(v===1){flush();const sm=meta.s[s-1];
       h+='<div class="sura"><div class="ar">'+esc(sm[1])+'</div><small>Sure '+s+' · '+esc(sm[0])+' · '+sm[2]+' Verse</small></div>';
-      if(sm[3])h+=m==='tl'?'<p class="tl" style="text-align:center"'+L+'><i>'+(tr?'Rahman ve Rahim olan Allah\'ın adıyla':'Im Namen Allahs, des Allerbarmers, des Barmherzigen')+'</i></p>':'<div class="bism">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحٖیمِ</div>';
+      if(sm[3])h+=m==='tl'?'<p class="tl" style="text-align:center"'+L+'><i>'+esc(bism)+'</i></p>':'<div class="bism">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحٖیمِ</div>';
     }
     const a=esc(ar)+(sj?' <span class="n" title="Secde">۩</span>':'')+' <span class="n">﴿'+arNum(v)+'﴾</span>';
     if(m==='ar')run.push(a);
     else if(m==='tl')h+='<div class="v"><div class="tl"'+L+'><sup>'+s+':'+v+'</sup>'+esc(tx)+'</div></div>';
     else if(m==='wbw'){const ws=(wb[s]&&wb[s][v-1])||[];
-      h+='<div class="v"><div class="wbw"><div class="vn">'+arNum(v)+'</div>'+ws.map(w=>'<div><b>'+esc(w[0])+'</b><span lang="tr">'+esc(w[1])+'</span><span>'+esc(w[2])+'</span></div>').join('')+'</div><div class="tl"'+L+'><sup>'+v+'</sup>'+esc(tx)+'</div></div>'}
+      h+='<div class="v"><div class="wbw"><div class="vn">'+arNum(v)+'</div>'+ws.map(w=>'<div><b>'+esc(w[0])+'</b><span lang="tr">'+esc(w[1])+'</span><span lang="en">'+esc(w[2])+'</span></div>').join('')+'</div><div class="tl"'+L+'><sup>'+v+'</sup>'+esc(tx)+'</div></div>'}
     else h+='<div class="v"><div class="arab">'+a+'</div><div class="tl"'+L+'><sup>'+v+'</sup>'+esc(tx)+'</div></div>';
   }
   flush();
-  if(m==='wbw')h='<p class="sub">Wort für Wort: Türkisch und Englisch unter jedem Wort. Die Wörter sind in Medina-Schreibweise.</p>'+h;
+  if(m==='wbw')h='<p class="sub">Unter jedem Wort steht die Bedeutung auf Türkisch und Englisch. Die Wörter sind in Medina-Schreibweise.</p>'+h;
   $('kText').innerHTML=h;
 }
 function kMark(){
-  if(K().done[view]){for(let p=view;p<=604;p++)delete K().done[p];save();kStats();kShow(view);return}
-  if(view!==kNext())return;
-  K().done[view]=today();save();kStats();
-  const nx=kNext();
-  if(!nx){$('kText').innerHTML='<div class="done"><div class="ar">صَدَقَ اللّٰهُ الْعَظٖيمُ</div><h3>Hatim vollendet</h3><p class="sub">Du hast alle 604 Seiten gelesen. Möge Allah es annehmen.</p></div>';return}
-  kShow(kDoneN()<kTarget()?nx:view);
+  if(S.k.d[kView])delete S.k.d[kView];
+  else{if(kView>kToday())return;S.k.d[kView]=today()}
+  save();kStats();
+  const miss=kMissed();
+  kShow(!S.k.d[kView]?kView:miss.length&&kView!==kToday()?miss[0]:kView);
 }
-function setMode(m){P.mode=m;savePrefs();modeBtns();kShow(view)}
 function modeBtns(){
   [['mAr','ar'],['mBoth','both'],['mWbw','wbw'],['mTl','tl']].forEach(([i,m])=>$(i).setAttribute('aria-pressed',P.mode===m));
-  $('lDe').setAttribute('aria-pressed',P.lang==='de');$('lTr').setAttribute('aria-pressed',P.lang==='tr');
+  ['de','tr','en','ru'].forEach(l=>$('lg-'+l).setAttribute('aria-pressed',P.lang===l));
+  $('kMushaf').value=P.mushaf;
 }
 
-// ---------- Cevşen ----------
-let cev=null;
-const CV=()=>S.c;
-const cDoneN=()=>Object.keys(CV().done).length;
-const cNext5=()=>{const r=[];for(let b=1;b<=100&&r.length<5;b++)if(!CV().done[b])r.push(b);return r};
-async function cShow(){
-  const n=cDoneN(),td=CV().log[today()]||0;
-  $('cRound').textContent=CV().rounds+1;$('cDone').textContent=n;$('cFull').textContent=CV().rounds;
-  $('cStreak').textContent=streakOf(Object.keys(CV().log));
-  $('cBar').style.width=n+'%';
-  const bs=cNext5();
-  $('cTitle').textContent='Bâb '+bs[0]+(bs.length>1?'–'+bs[bs.length-1]:'');
-  const total=CV().rounds*100+n,behind=(Math.max(1,days(CV().start,today())+1)-1)*5-(total-td);
-  $('cNote').textContent=td>=5?'Deine 5 Bâb für heute sind gelesen. Du kannst trotzdem weiterlesen.':behind>0?'Du bist '+behind+' Bâb hinter dem Plan.':'';
-  $('cInfo').textContent=td>=5?'Heute gelesen: '+td+' Bâb':'Noch '+(5-td)+' Bâb für heute';
-  $('cMark').textContent=bs.length+' Bâb gelesen';
+// ---------- Cevşen: gemeinsamer Plan, ein Tag = fünf Bâb ----------
+let cev=null,cView=1;
+const cToday=()=>days(PL.c_start,today())+1;
+const babsOf=d=>{const s=((d-1)*5)%100+1;return[s,s+1,s+2,s+3,s+4]};
+const roundOf=d=>Math.floor((d-1)/20)+1;
+const cMissed=()=>{const r=[];for(let d=1;d<cToday();d++)if(!S.c.d[d])r.push(d);return r};
+async function cShow(d){
+  cView=Math.max(1,d||cView||1);
+  const t=cToday(),bs=babsOf(cView),read=S.c.d[cView],miss=cMissed();
+  $('cRound').textContent=roundOf(Math.max(1,t));$('cDayN').textContent=t<1?'–':((t-1)%20)+1;
+  $('cStreak').textContent=streakOf(Object.values(S.c.d));$('cMiss').textContent=miss.length;
+  $('cTitle').textContent='Bâb '+bs[0]+'–'+bs[4];
+  $('cSub').textContent='Tag '+cView+' · Durchgang '+roundOf(cView)+' · '+fmt(dateOf(PL.c_start,cView));
+  $('cPrev').disabled=cView<=1;
+  const m=$('cMark');
+  if(read){m.textContent='Als ungelesen markieren';m.disabled=false;m.className=''}
+  else{m.textContent='5 Bâb gelesen';m.disabled=cView>t;m.className='go'}
+  $('cInfo').textContent=read?'Gelesen am '+fmt(read):cView>t?'Ist am '+fmt(dateOf(PL.c_start,cView))+' dran':cView===t?'Die Bâb für heute':'Verpasst';
+  $('cNote').innerHTML=t<1?'Der gemeinsame Cevşen-Plan beginnt am '+fmt(PL.c_start)+'.':miss.length&&(read||!miss.includes(cView))?'Du hast '+miss.length+' Tag'+(miss.length>1?'e':'')+' verpasst. <button class="link" data-goto-c="'+miss[0]+'">Bâb '+babsOf(miss[0])[0]+'–'+babsOf(miss[0])[4]+' nachholen</button>':cView===t&&read?'Deine 5 Bâb für heute sind gelesen.':'';
   [['cvA','a'],['cvO','o'],['cvM','m']].forEach(([i,k])=>$(i).setAttribute('aria-pressed',!!P.cv[k]));
+  document.documentElement.style.setProperty('--cfs',P.cfs+'px');
+  cGrid();
   try{if(!cev)cev=await getJSON('data/cevsen.json')}catch(e){$('cText').innerHTML='<div class="loading">Cevşen konnte nicht geladen werden.</div>';return}
-  $('cText').innerHTML=bs.map(b=>{const d=cev[b-1],len=Math.max(d.a.length,d.o.length,d.m.length);
-    let li='';for(let i=0;i<len;i++)li+='<li>'+(P.cv.a&&d.a[i]?'<div class="arab">'+esc(d.a[i])+'</div>':'')+(P.cv.o&&d.o[i]?'<div class="ok" lang="tr">'+esc(d.o[i])+'</div>':'')+(P.cv.m&&d.m[i]?'<div class="mm" lang="tr">'+esc(d.m[i])+'</div>':'')+'</li>';
-    return '<div class="bab"><h4><span>Bâb '+b+'</span><span>'+(b%2?'Dua mit Namen':'Anrufungen')+'</span></h4><ol>'+li+'</ol></div>'}).join('');
+  $('cText').innerHTML=bs.map(b=>{const x=cev[b-1],len=Math.max(x.a.length,x.o.length,x.m.length);
+    let li='';for(let i=0;i<len;i++)li+='<li>'+(P.cv.a&&x.a[i]?'<div class="arab">'+esc(x.a[i])+'</div>':'')+(P.cv.o&&x.o[i]?'<div class="ok" lang="tr">'+esc(x.o[i])+'</div>':'')+(P.cv.m&&x.m[i]?'<div class="mm" lang="tr">'+esc(x.m[i])+'</div>':'')+'</li>';
+    return '<div class="bab"><h4><span>Bâb '+b+'</span></h4><ol>'+li+'</ol></div>'}).join('');
+}
+function cGrid(){
+  const r=roundOf(cView),base=(r-1)*20,t=cToday();
+  $('cGridTitle').textContent='Durchgang '+r;
+  let h='';for(let i=1;i<=20;i++){const d=base+i,b=babsOf(d),c=S.c.d[d]?'r':d<t?'m':d===t?'t':'';
+    h+='<button class="day '+c+(d===cView?' cur':'')+'" data-d="'+d+'"><b>'+b[0]+'–'+b[4]+'</b><span>'+fmtShort(dateOf(PL.c_start,d))+'</span></button>'}
+  $('cGrid').innerHTML=h;
 }
 function cMark(){
-  const bs=cNext5(),d=today();
-  bs.forEach(b=>CV().done[b]=d);
-  CV().log[d]=(CV().log[d]||0)+bs.length;
-  let msg='';
-  if(cDoneN()>=100){CV().rounds++;CV().done={};msg='Cevşen vollendet! Das war Durchgang '+CV().rounds+'. Es geht wieder bei Bâb 1 los.'}
-  save();cShow();if(msg)$('cNote').textContent=msg;
-  document.getElementById('v-cevsen').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  if(S.c.d[cView])delete S.c.d[cView];
+  else{if(cView>cToday())return;S.c.d[cView]=today()}
+  save();
+  const miss=cMissed();
+  cShow(S.c.d[cView]&&miss.length&&cView!==cToday()?miss[0]:cView);
+  $('v-cevsen').scrollIntoView({behavior:smooth()});
 }
 
-// ---------- Wörter ----------
+// ---------- Wörter: persönlich ----------
 let voc=null,queue=[],cur=null,shown=false;
 const IV=[0,1,3,7,16,35,90];
-const W=()=>S.w;
-const wKnown=()=>Object.values(W().cards).filter(c=>c[0]>=1).length;
-const newToday=()=>W().log[today()]||0;
+const newToday=()=>S.w.log[today()]||0;
 function buildQueue(){
-  const t=today(),due=Object.entries(W().cards).filter(([i,c])=>c[1]<=t).sort((a,b)=>a[1][1]<b[1][1]?-1:1).map(([i])=>+i);
-  const nw=[];for(let i=0;i<voc.length&&nw.length<5-newToday();i++)if(!W().cards[i])nw.push(i);
+  const t=today(),due=Object.entries(S.w.cards).filter(([i,c])=>c[1]<=t).sort((a,b)=>a[1][1]<b[1][1]?-1:1).map(([i])=>+i);
+  const nw=[];for(let i=0;i<voc.length&&nw.length<5-newToday();i++)if(!S.w.cards[i])nw.push(i);
   queue=[...due,...nw];
 }
 async function wShow(){
@@ -188,137 +203,176 @@ async function wShow(){
   wCardRender();
 }
 function wCardRender(){
-  const v=voc[cur],isNew=!W().cards[cur];
+  const v=voc[cur],isNew=!S.w.cards[cur];
   $('wCard').innerHTML='<div class="card"><div class="meta">'+(isNew?'Neues Wort':'Wiederholung')+' · noch '+queue.length+' heute</div><div class="big">'+esc(v[0])+'</div>'+
-  (shown?'<div class="mean" lang="tr">'+esc(v[1])+'</div><div class="en">'+esc(v[2])+'</div><div class="meta">Kommt '+v[3]+'-mal im Koran vor, zuerst in Sure '+esc(v[4].split(':').slice(0,2).join(':'))+'</div><div class="btns"><button class="bad" id="wNo">Wusste ich nicht</button><button class="good" id="wYes">Wusste ich</button></div>':
+  (shown?'<div class="mean" lang="tr">'+esc(v[1])+'</div><div class="en" lang="en">'+esc(v[2])+'</div><div class="meta">Kommt '+v[3]+'-mal im Koran vor, zuerst in Sure '+esc(v[4].split(':').slice(0,2).join(':'))+'</div><div class="btns"><button class="bad" id="wNo">Wusste ich nicht</button><button class="good" id="wYes">Wusste ich</button></div>':
   '<div class="btns"><button class="go" id="wShow">Bedeutung zeigen</button></div>')+'</div>';
 }
 function wAnswer(ok){
-  const t=today(),c=W().cards[cur];
-  if(!c)W().log[t]=(W().log[t]||0)+1;
-  let box=c?c[0]:0;
-  box=ok?Math.min(box+1,6):1;
-  W().cards[cur]=[box,ok?addDays(t,IV[box]):t];
-  queue.shift();
-  if(!ok)queue.push(cur);
+  const t=today(),c=S.w.cards[cur];
+  if(!c)S.w.log[t]=(S.w.log[t]||0)+1;
+  let box=c?c[0]:0;box=ok?Math.min(box+1,6):1;
+  S.w.cards[cur]=[box,ok?addDays(t,IV[box]):t];
+  queue.shift();if(!ok)queue.push(cur);
   save();wShow();
 }
+const wKnownOf=w=>Object.entries(w?.cards||{}).filter(([i,c])=>c[0]>=1);
 function wStats(){
-  const known=Object.entries(W().cards).filter(([i,c])=>c[0]>=1);
+  const known=wKnownOf(S.w);
   $('wKnown').textContent=known.length;
-  $('wCover').textContent=voc?(known.reduce((s,[i])=>s+voc[i][3],0)/77432*100).toFixed(1).replace('.',',')+' %':'0 %';
-  $('wDue').textContent=Object.values(W().cards).filter(c=>c[1]<=today()).length;
+  $('wCover').textContent=voc?(known.reduce((s,[i])=>s+(voc[i]?voc[i][3]:0),0)/77432*100).toFixed(1).replace('.',',')+' %':'0 %';
+  $('wDue').textContent=Object.values(S.w.cards).filter(c=>c[1]<=today()).length;
 }
 function wList(){
   if(!$('v-woerter2').querySelector('details').open)return;
-  const st=i=>{const c=W().cards[i];return !c?'neu':c[0]>=4?'sicher':c[0]>=1?'gelernt':'am Lernen'};
-  $('wList').innerHTML=voc.map((v,i)=>'<tr><td>'+(i+1)+'</td><td class="ar">'+esc(v[0])+'</td><td lang="tr">'+esc(v[1])+'</td><td>'+esc(v[2])+'</td><td class="num">'+v[3]+'</td><td>'+st(i)+'</td></tr>').join('');
+  const st=i=>{const c=S.w.cards[i];return !c?'neu':c[0]>=4?'sicher':'gelernt'};
+  $('wList').innerHTML=voc.map((v,i)=>'<tr><td>'+(i+1)+'</td><td class="ar">'+esc(v[0])+'</td><td lang="tr">'+esc(v[1])+'</td><td lang="en">'+esc(v[2])+'</td><td class="num">'+v[3]+'</td><td>'+st(i)+'</td></tr>').join('');
 }
 
-// ---------- Gruppe ----------
-const link=q=>{const u=new URL(location.href);u.hash='';u.search=q;return u.toString()};
-function summary(d){
-  const k=Object.keys(d?.k?.done||{}).length,c=d?.c||{},cb=(c.rounds||0)*100+Object.keys(c.done||{}).length,w=Object.values(d?.w?.cards||{}).filter(x=>x[0]>=1).length;
-  const dates=[...Object.values(d?.k?.done||{}),...Object.keys(c.log||{})];
-  return{k,cb,cr:c.rounds||0,w,last:dates.sort().pop()};
+// ---------- Verwaltung (Host) ----------
+let users=[],lastCreated=null;
+function progressOf(d){
+  const kt=kToday(),ct=cToday(),kd=d?.k?.d||{},cd=d?.c?.d||{};
+  const kDue=Math.max(0,kt),cDue=Math.max(0,ct);
+  const kRead=Object.keys(kd).filter(x=>+x<=kt).length,cRead=Object.keys(cd).filter(x=>+x<=ct).length;
+  return{kToday:!!kd[kt],kRead,kDue,cToday:!!cd[ct],cRead,cDue,w:wKnownOf(d?.w).length};
 }
-async function gShow(){
-  const b=$('gBody');
-  if(!api){b.innerHTML='<p>Die Gruppenfunktion ist noch nicht eingerichtet. Dafür braucht die Seite eine kostenlose Supabase-Datenbank. Wie das geht, steht in der Datei <b>ANLEITUNG.md</b>, die bei der Seite dabei ist.</p><p class="sub">Bis dahin wird dein Fortschritt nur in diesem Browser gespeichert.</p>';return}
-  const q=new URLSearchParams(location.search),inv=q.get('g');
-  if(!G){
-    b.innerHTML=(inv?'<p>Du wurdest zu einer Lesegruppe eingeladen. Gib deinen Namen ein, damit die anderen sehen, wer du bist.</p>':'<p>Gründe eine Gruppe und schicke den Einladungslink an Freunde und Familie. Jede Person liest nach ihrem eigenen Plan, und ihr seht gemeinsam, wie weit ihr seid.</p>')+
-      '<label>Dein Name <input type="text" id="gName" maxlength="40" autocomplete="nickname"></label><button class="go" id="gJoin">'+(inv?'Gruppe beitreten':'Gruppe gründen')+'</button><p class="sub" id="gErr"></p>';
-    $('gJoin').onclick=async()=>{const n=$('gName').value.trim();if(!n){$('gErr').textContent='Bitte gib einen Namen ein.';return}
-      G={g:inv&&/^[A-Za-z0-9_-]{8,64}$/.test(inv)?inv:rnd(12),k:rnd(24),name:n};
-      try{G.id=await api('khatm_save',{g:G.g,k:G.k,n:G.name,d:S});store.set(KEY+'-g',G);history.replaceState(null,'',link('')+'#gruppe');gShow()}
-      catch(e){G=null;$('gErr').textContent='Das hat nicht geklappt: '+e.message}};
-    return;
-  }
-  b.innerHTML='<div class="loading">Gruppe wird geladen …</div>';
-  let rows=[];
-  try{rows=await api('khatm_group',{g:G.g})||[]}catch(e){b.innerHTML='<p>Die Gruppe ist gerade nicht erreichbar: '+esc(e.message)+'</p>';return}
-  const sm=rows.map(r=>({name:r.name,me:G.id?r.id===G.id:r.name===G.name,...summary(r.data)}));
-  const tk=sm.reduce((s,r)=>s+r.k,0),tc=sm.reduce((s,r)=>s+r.cb,0),tw=sm.reduce((s,r)=>s+r.w,0);
-  sm.sort((a,b)=>b.k-a.k);
-  $('gTitle').textContent='Eure Gruppe';$('gSub').textContent=rows.length+' Mitglied'+(rows.length===1?'':'er');
-  b.innerHTML='<div class="row" style="gap:28px;margin-bottom:18px"><div><div class="big2">'+tk+'</div><span class="sub">Koranseiten gemeinsam gelesen, das sind '+(tk/604).toFixed(1).replace('.',',')+' Hatim</span></div><div><div class="big2">'+tc+'</div><span class="sub">Bâb Cevşen, also '+(tc/100).toFixed(1).replace('.',',')+' Cevşen</span></div><div><div class="big2">'+tw+'</div><span class="sub">Wörter gelernt</span></div></div>'+
-  '<div class="bar" style="margin-bottom:18px" title="Fortschritt zum nächsten gemeinsamen Hatim"><i style="width:'+(tk%604/604*100)+'%"></i></div>'+
-  '<div class="scroll"><table><thead><tr><th>Name</th><th class="num">Koran</th><th class="num">Cevşen</th><th class="num">Wörter</th><th>Zuletzt</th></tr></thead><tbody>'+
-  sm.map(r=>'<tr'+(r.me?' class="me"':'')+'><td>'+esc(r.name)+(r.me?' (du)':'')+'</td><td class="num">'+r.k+' S.</td><td class="num">'+r.cb+' Bâb</td><td class="num">'+r.w+'</td><td>'+(r.last?esc(r.last===today()?'heute':fmt(r.last)):'–')+'</td></tr>').join('')+'</tbody></table></div>'+
-  '<p><button id="gRef">Aktualisieren</button></p><h3 style="margin-top:24px">Freunde einladen</h3><p class="sub">Schicke diesen Link an alle, die mitlesen sollen.</p><div class="copy"><code id="gInv">'+esc(link('?g='+G.g))+'</code><button data-copy="gInv">Kopieren</button></div>'+
-  '<h3>Auf einem anderen Gerät weiterlesen</h3><p class="sub">Öffne diesen persönlichen Link auf deinem Handy oder Laptop. Gib ihn nicht weiter, er gehört nur dir.</p><div class="copy"><code id="gMe">'+esc(link('?m='+G.k))+'</code><button data-copy="gMe">Kopieren</button></div>'+
-  '<details><summary>Name ändern oder Gruppe verlassen</summary><label>Dein Name <input type="text" id="gRen" maxlength="40" value="'+esc(G.name)+'"></label><button id="gRenB">Speichern</button> <button class="danger" id="gLeave">Gruppe verlassen</button><div class="confirm" id="gConf" hidden>Wirklich austreten? Dein Fortschritt bleibt in diesem Browser.<br><br><button class="danger" id="gLeaveYes">Ja, austreten</button></div></details>';
-  $('gRef').onclick=gShow;
-  $('gRenB').onclick=async()=>{const n=$('gRen').value.trim();if(n){G.name=n;store.set(KEY+'-g',G);await push();gShow()}};
-  $('gLeave').onclick=()=>$('gConf').hidden=false;
-  $('gLeaveYes').onclick=async()=>{try{await api('khatm_leave',{k:G.k})}catch(e){}G=null;store.set(KEY+'-g',null);gShow()};
+async function aShow(){
+  const b=$('aBody');
+  if(!A?.is_host){b.innerHTML='<p>Nur der Host sieht diese Seite.</p>';return}
+  try{users=await api('lp_admin_users',{tok:A.token})||[]}catch(e){b.innerHTML='<p class="err">'+esc(e.message)+'</p>';return}
+  const rows=users.map(u=>({...u,p:progressOf(u.data)}));
+  const members=rows.filter(u=>u.active),kOk=members.filter(u=>u.p.kToday).length,cOk=members.filter(u=>u.p.cToday).length;
+  const yes='<span class="yes">gelesen</span>',no='<span class="no">offen</span>';
+  b.innerHTML=
+  '<div class="row big-row"><div><div class="big2">'+kOk+' von '+members.length+'</div><span class="sub">haben heute Seite '+pageOf(Math.max(1,kToday()))+' gelesen</span></div><div><div class="big2">'+cOk+' von '+members.length+'</div><span class="sub">haben heute ihre 5 Bâb gelesen</span></div></div>'+
+  '<h3>Fortschritt</h3><div class="scroll"><table class="stack"><thead><tr><th>Benutzer</th><th>Koran heute</th><th class="num">Koran gesamt</th><th>Cevşen heute</th><th class="num">Cevşen gesamt</th><th class="num">Wörter</th><th>Zuletzt aktiv</th></tr></thead><tbody>'+
+  rows.map(u=>'<tr'+(u.active?'':' class="off"')+'><td><b>'+esc(u.username)+'</b>'+(u.is_host?' (Host)':'')+(u.active?'':' · gesperrt')+'</td><td>'+(u.p.kToday?yes:no)+'</td><td class="num">'+u.p.kRead+' / '+u.p.kDue+'</td><td>'+(u.p.cToday?yes:no)+'</td><td class="num">'+u.p.cRead+' / '+u.p.cDue+'</td><td class="num">'+u.p.w+'</td><td>'+(u.last_seen?esc(fmt(u.last_seen.slice(0,10))):'noch nie')+'</td></tr>').join('')+'</tbody></table></div>'+
+  '<p class="sub">„Koran gesamt“: gelesene Seiten von den bisher fälligen. „Cevşen gesamt“: gelesene Tage (je 5 Bâb) von den bisher fälligen.</p>'+
+  '<h3>Neuen Benutzer anlegen</h3><form id="aNew" class="row"><label>Benutzername <input type="text" id="aNU" maxlength="30" autocapitalize="none" spellcheck="false" placeholder="z. B. ayse"></label><label>Passwort <input type="text" id="aNP" maxlength="100" value="'+genPw()+'"></label><button class="go" type="submit">Anlegen</button></form><p class="err" id="aErr" role="alert"></p>'+
+  (lastCreated?'<div class="note">Zugang für <b>'+esc(lastCreated.u)+'</b> angelegt. Schicke diese Daten an die Person:<div class="copy"><code id="aCred">'+esc('Seite: '+location.origin+location.pathname+'\nBenutzername: '+lastCreated.u+'\nPasswort: '+lastCreated.p)+'</code><button data-copy="aCred">Kopieren</button></div></div>':'')+
+  '<h3>Benutzer verwalten</h3>'+rows.map(u=>'<details class="usr"><summary>'+esc(u.username)+(u.is_host?' (Host)':'')+(u.active?'':' · gesperrt')+(u.locked?' · nach Fehlversuchen kurz gesperrt':'')+'</summary><form data-uid="'+u.id+'" class="uform"><label>Benutzername <input type="text" name="u" maxlength="30" autocapitalize="none" spellcheck="false" value="'+esc(u.username)+'"></label><label>Neues Passwort <input type="text" name="p" maxlength="100" placeholder="leer lassen = unverändert"></label>'+(u.is_host?'<input type="hidden" name="a" value="1">':'<label class="chk"><input type="checkbox" name="a"'+(u.active?' checked':'')+'> Zugang aktiv</label>')+'<div class="row"><button class="go" type="submit">Speichern</button>'+(u.is_host?'':'<button type="button" class="danger" data-del="'+u.id+'">Löschen</button>')+'</div><p class="err"></p></form></details>').join('')+
+  '<h3>Gemeinsamer Plan</h3><p class="sub">An diesem Tag ist für alle Seite 1 bzw. Bâb 1–5 dran. Danach geht es jeden Tag eine Seite und fünf Bâb weiter.</p><form id="aPlan" class="row"><label>Start Koran <input type="date" id="aK" value="'+esc(PL.k_start)+'" required></label><label>Start Cevşen <input type="date" id="aC" value="'+esc(PL.c_start)+'" required></label><button type="submit">Plan speichern</button></form><p class="sub" id="aPlanMsg"></p>';
+}
+async function aCreate(e){
+  e.preventDefault();const u=$('aNU').value.trim().toLowerCase(),p=$('aNP').value;
+  try{await api('lp_admin_create',{tok:A.token,u,p});lastCreated={u,p};aShow()}catch(err){$('aErr').textContent=err.message}
+}
+async function aUpdate(f){
+  const id=+f.dataset.uid,el=f.querySelector('.err');
+  try{await api('lp_admin_update',{tok:A.token,uid:id,u:f.u.value.trim().toLowerCase(),p:f.p.value,act:f.a.type==='hidden'?true:f.a.checked});
+    if(users.find(x=>x.id===id)?.is_host){A.username=f.u.value.trim().toLowerCase();store.set(KEY+'-auth',A)}
+    aShow()}catch(err){el.textContent=err.message}
 }
 
-// ---------- Heute / Navigation ----------
+// ---------- Konto ----------
+function oShow(){
+  const b=$('oBody');
+  if(!api){$('oTitle').textContent='Einstellungen';$('oSub').textContent='Ohne Server: Dein Fortschritt bleibt in diesem Browser.';
+    b.innerHTML='<form id="oPlan"><label>Start Koran <input type="date" id="oK" value="'+esc(PL.k_start)+'"></label><label>Start Cevşen <input type="date" id="oC" value="'+esc(PL.c_start)+'"></label><button type="submit">Speichern</button></form><p class="sub">Für den gemeinsamen Plan mit Host und Benutzern braucht die Seite eine Supabase-Datenbank. Wie das geht, steht in ANLEITUNG.md.</p>';return}
+  $('oTitle').textContent='Konto';$('oSub').textContent='Angemeldet als '+(A?.username||'')+(A?.is_host?' (Host)':'');
+  b.innerHTML='<h3>Passwort ändern</h3><form id="oPw"><label>Altes Passwort <input type="password" id="oOld" autocomplete="current-password"></label><label>Neues Passwort <input type="password" id="oNew" autocomplete="new-password" minlength="4"></label><button type="submit">Passwort ändern</button><p class="sub" id="oMsg"></p></form><h3>Abmelden</h3><p class="sub">'+esc(syncMsg)+'</p><button class="danger" id="oOut">Abmelden</button>';
+}
+
+// ---------- Kopf, Navigation ----------
 function renderToday(){
-  const nx=kNext(),kt=Object.values(K().done).includes(today())&&kDoneN()>=kTarget();
-  $('tK').className=kt?'ok':'';$('tK').querySelector('span').textContent=kDoneN()>=604?'Hatim vollendet':kt?'Heute gelesen':'Heute: Seite '+nx;
-  const ct=(CV().log[today()]||0)>=5,bs=cNext5();
-  $('tC').className=ct?'ok':'';$('tC').querySelector('span').textContent=ct?'Heute 5 Bâb gelesen':'Heute: Bâb '+bs[0]+'–'+bs[bs.length-1];
-  const due=Object.values(W().cards).filter(c=>c[1]<=today()).length,nw=Math.max(0,5-newToday()),wt=!due&&!nw;
+  const kt=kToday(),ct=cToday();
+  const kd=kt>=1&&S.k.d[kt],cd=ct>=1&&S.c.d[ct],km=kMissed().length,cm=cMissed().length;
+  $('tK').className=kd?'ok':'';$('tK').querySelector('span').textContent=kt<1?'Beginnt am '+fmtShort(PL.k_start):(kd?'Seite '+pageOf(kt)+' gelesen':'Heute: Seite '+pageOf(kt))+(km?' · '+km+' nachholen':'');
+  const b=babsOf(Math.max(1,ct));
+  $('tC').className=cd?'ok':'';$('tC').querySelector('span').textContent=ct<1?'Beginnt am '+fmtShort(PL.c_start):(cd?'Bâb '+b[0]+'–'+b[4]+' gelesen':'Heute: Bâb '+b[0]+'–'+b[4])+(cm?' · '+cm+' nachholen':'');
+  const due=Object.values(S.w.cards).filter(c=>c[1]<=today()).length,nw=Math.max(0,5-newToday()),wt=!due&&!nw;
   $('tW').className=wt?'ok':'';$('tW').querySelector('span').textContent=wt?'Heute geübt':nw+' neu'+(due?', '+due+' wiederholen':'');
 }
-const VIEWS=['koran','cevsen','woerter','gruppe','einstellungen'];
-function route(){
-  const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'koran';
-  VIEWS.forEach(x=>{$('v-'+x).hidden=x!==v;const y=$('v-'+x+'2');if(y)y.hidden=x!==v});
-  document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  if(v==='koran'){kStats();kShow(view)}
-  if(v==='cevsen')cShow();
-  if(v==='woerter')wShow();
-  if(v==='gruppe')gShow();
-  if(v==='einstellungen'){$('sMushaf').value=S.mushaf;$('sKStart').value=K().start;$('sCStart').value=CV().start;setSync(syncState||(G?'':'Dein Fortschritt wird in diesem Browser gespeichert.'))}
+const loggedIn=()=>!api||!!A;
+function renderTabs(){
+  $('tabAdmin').hidden=!(A&&A.is_host);
+  $('tabs').hidden=$('today').hidden=!loggedIn();
 }
-function rerender(){meta=null;loadMeta().then(()=>{renderToday();route()}).catch(()=>route())}
+const VIEWS=['koran','cevsen','woerter','verwaltung','konto'];
+let lastView='';
+function route(){
+  let v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'koran';
+  if(v==='verwaltung'&&!(A&&A.is_host))v='koran';
+  if(!loggedIn())v='login';
+  ['login',...VIEWS].forEach(x=>{$('v-'+x).hidden=x!==v;const y=$('v-'+x+'2');if(y)y.hidden=x!==v});
+  document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  const first=v!==lastView;lastView=v;
+  if(v==='login')showLogin();
+  if(v==='koran'){kStats();kShow(first&&!kView?Math.max(1,kToday()):kView)}
+  if(v==='cevsen')cShow(cView);
+  if(v==='woerter')wShow();
+  if(v==='verwaltung')aShow();
+  if(v==='konto')oShow();
+}
+let setupMode=false;
+async function showLogin(){
+  $('lErr').textContent='';
+  try{const st=await api('lp_status');setupMode=!st.has_host}catch(e){$('lErr').textContent='Server nicht erreichbar: '+e.message}
+  $('lTitle').textContent=setupMode?'Host einrichten':'Anmelden';
+  $('lSub').textContent=setupMode?'Noch gibt es keinen Host. Lege jetzt deinen eigenen Zugang an. Damit verwaltest du später alle Benutzer.':'Mit dem Benutzernamen und Passwort, die du vom Host bekommen hast.';
+  $('lPass2Row').hidden=!setupMode;$('lBtn').textContent=setupMode?'Host anlegen':'Anmelden';
+  $('lPass').autocomplete=setupMode?'new-password':'current-password';
+}
 
 // ---------- Ereignisse ----------
+const setMode=m=>{P.mode=m;savePrefs();modeBtns();kShow(kView)};
 $('mAr').onclick=()=>setMode('ar');$('mBoth').onclick=()=>setMode('both');$('mWbw').onclick=()=>setMode('wbw');$('mTl').onclick=()=>setMode('tl');
-$('lDe').onclick=()=>{P.lang='de';savePrefs();modeBtns();kShow(view)};$('lTr').onclick=()=>{P.lang='tr';savePrefs();modeBtns();kShow(view)};
+['de','tr','en','ru'].forEach(l=>$('lg-'+l).onclick=()=>{P.lang=l;savePrefs();modeBtns();kShow(kView)});
+$('kMushaf').onchange=e=>{P.mushaf=e.target.value;savePrefs();kShow(kView)};
 const fs=d=>{P.fs=Math.min(48,Math.max(20,P.fs+d));savePrefs();document.documentElement.style.setProperty('--fs',P.fs+'px')};
 $('fMinus').onclick=()=>fs(-3);$('fPlus').onclick=()=>fs(3);
-$('kPrev').onclick=()=>kShow(view-1);$('kNext').onclick=()=>kShow(view+1);$('kToday').onclick=()=>kShow(kNext()||604);
+const cfs=d=>{P.cfs=Math.min(44,Math.max(18,P.cfs+d));savePrefs();document.documentElement.style.setProperty('--cfs',P.cfs+'px')};
+$('cMinus').onclick=()=>cfs(-3);$('cPlus').onclick=()=>cfs(3);
+$('kPrev').onclick=()=>kShow(kView-1);$('kNext').onclick=()=>kShow(kView+1);$('kToday').onclick=()=>kShow(Math.max(1,kToday()));
 $('kMark').onclick=kMark;
-$('kGrid').onclick=e=>{const b=e.target.closest('.cell');if(b){kShow(+b.dataset.p);$('v-koran').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}};
-[['cvA','a'],['cvO','o'],['cvM','m']].forEach(([i,k])=>$(i).onclick=()=>{P.cv[k]=P.cv[k]?0:1;if(!P.cv.a&&!P.cv.o&&!P.cv.m)P.cv.a=1;savePrefs();cShow()});
+$('kGrid').onclick=e=>{const b=e.target.closest('.cell');if(b){kShow(+b.dataset.d);$('v-koran').scrollIntoView({behavior:smooth()})}};
+$('cPrev').onclick=()=>cShow(cView-1);$('cNext').onclick=()=>cShow(cView+1);$('cToday').onclick=()=>cShow(Math.max(1,cToday()));
 $('cMark').onclick=cMark;
+$('cGrid').onclick=e=>{const b=e.target.closest('.day');if(b){cShow(+b.dataset.d);$('v-cevsen').scrollIntoView({behavior:smooth()})}};
+[['cvA','a'],['cvO','o'],['cvM','m']].forEach(([i,k])=>$(i).onclick=()=>{P.cv[k]=P.cv[k]?0:1;if(!P.cv.a&&!P.cv.o&&!P.cv.m)P.cv.a=1;savePrefs();cShow(cView)});
+document.addEventListener('click',e=>{const k=e.target.closest('[data-goto-k]'),c=e.target.closest('[data-goto-c]');if(k)kShow(+k.dataset.gotoK);if(c)cShow(+c.dataset.gotoC)});
 $('wCard').onclick=e=>{const id=e.target.id;
-  if(id==='wShow'){shown=true;wCardRender()}
-  else if(id==='wYes')wAnswer(true);else if(id==='wNo')wAnswer(false);
-  else if(id==='wMore'){W().log[today()]=(W().log[today()]||0)-5;queue=[];save();wShow()}};
+  if(id==='wShow'){shown=true;wCardRender()}else if(id==='wYes')wAnswer(true);else if(id==='wNo')wAnswer(false);
+  else if(id==='wMore'){S.w.log[today()]=(S.w.log[today()]||0)-5;queue=[];save();wShow()}};
 $('v-woerter2').querySelector('details').ontoggle=()=>{if(voc)wList()};
-$('sMushaf').onchange=e=>{S.mushaf=e.target.value;save();meta=null;loadMeta().then(()=>kStats())};
-$('sKStart').onchange=e=>{if(e.target.value){K().start=e.target.value;save()}};
-$('sCStart').onchange=e=>{if(e.target.value){CV().start=e.target.value;save()}};
-let resetWhat=null;
-document.querySelectorAll('[data-reset]').forEach(b=>b.onclick=()=>{resetWhat=b.dataset.reset;$('sConfText').textContent='Wirklich den Fortschritt bei '+{k:'Koran',c:'Cevşen',w:'Wörter'}[resetWhat]+' löschen und heute neu beginnen?';$('sConf').hidden=false});
-$('sNo').onclick=()=>$('sConf').hidden=true;
-$('sYes').onclick=()=>{S[resetWhat]=fresh()[resetWhat];$('sConf').hidden=true;queue=[];save();route()};
+$('lForm').onsubmit=async e=>{
+  e.preventDefault();const u=$('lUser').value.trim().toLowerCase(),p=$('lPass').value;$('lErr').textContent='';
+  if(setupMode&&p!==$('lPass2').value){$('lErr').textContent='Die Passwörter sind nicht gleich.';return}
+  $('lBtn').disabled=true;
+  try{const r=await api(setupMode?'lp_setup':'lp_login',{u,p});
+    if(r&&r.error)throw new Error(r.error);
+    A={token:r.token,is_host:r.is_host,username:u};store.set(KEY+'-auth',A);PL=PLAN_DEFAULT;$('lPass').value=$('lPass2').value='';
+    S=Object.assign(fresh(),store.get(sKey(),{}));queue=[];renderTabs();await pull();if(!location.hash)location.hash='#koran';route();
+  }catch(err){$('lErr').textContent=err.message}
+  $('lBtn').disabled=false;
+};
+$('aRefresh').onclick=aShow;
+$('aBody').addEventListener('submit',e=>{e.preventDefault();const f=e.target;
+  if(f.id==='aNew')aCreate(e);
+  else if(f.id==='aPlan'){api('lp_admin_plan',{tok:A.token,k:$('aK').value,c:$('aC').value}).then(()=>{PL={k_start:$('aK').value,c_start:$('aC').value};store.set(KEY+'-plan',PL);renderToday();$('aPlanMsg').textContent='Plan gespeichert.'}).catch(err=>$('aPlanMsg').textContent=err.message)}
+  else if(f.classList.contains('uform'))aUpdate(f)});
+let delArm=null;
+$('aBody').addEventListener('click',async e=>{const d=e.target.closest('[data-del]');if(!d)return;
+  if(delArm!==d.dataset.del){delArm=d.dataset.del;d.textContent='Wirklich löschen? Nochmal tippen';return}
+  try{await api('lp_admin_delete',{tok:A.token,uid:+d.dataset.del});delArm=null;aShow()}catch(err){d.closest('form').querySelector('.err').textContent=err.message}});
+$('oBody').addEventListener('submit',async e=>{e.preventDefault();
+  if(e.target.id==='oPlan'){PL={k_start:$('oK').value||today(),c_start:$('oC').value||today()};store.set(KEY+'-plan',PL);renderToday();oShow();return}
+  try{await api('lp_password',{tok:A.token,old_p:$('oOld').value,new_p:$('oNew').value});$('oMsg').textContent='Passwort geändert.';$('oOld').value=$('oNew').value=''}catch(err){$('oMsg').textContent=err.message}});
+$('oBody').addEventListener('click',async e=>{if(e.target.id!=='oOut')return;try{await api('lp_logout',{tok:A.token})}catch(err){}logoutLocal();location.hash='';});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;
   try{await navigator.clipboard.writeText($(b.dataset.copy).textContent);b.textContent='Kopiert'}catch(err){const r=document.createRange();r.selectNodeContents($(b.dataset.copy));getSelection().removeAllRanges();getSelection().addRange(r);b.textContent='Markiert, bitte kopieren'}
   setTimeout(()=>b.textContent='Kopieren',2500)});
 addEventListener('hashchange',route);
 
 // ---------- Start ----------
-{const q=new URLSearchParams(location.search),m=q.get('m');
-  if(m&&api&&/^[A-Za-z0-9_-]{16,64}$/.test(m)){
-    api('khatm_me',{k:m}).then(r=>{const me=r&&r[0];if(me){G={g:me.group_code,k:m,name:me.name,id:me.id};store.set(KEY+'-g',G);if(me.data&&me.data.k){S=Object.assign(fresh(),me.data);store.set(KEY,S)}history.replaceState(null,'',link('')+'#gruppe');rerender();setSync('Mit deiner Gruppe synchronisiert.')}}).catch(()=>{});
-  }
-  if(q.get('g')&&!G&&!location.hash)location.hash='#gruppe';
-}
 modeBtns();
 document.documentElement.style.setProperty('--fs',P.fs+'px');
-view=kNext()||604;
-renderToday();
-route();
-pull();
+document.documentElement.style.setProperty('--cfs',P.cfs+'px');
+document.body.dataset.mushaf=P.mushaf;
+kView=Math.max(1,kToday());cView=Math.max(1,cToday());
+renderTabs();renderToday();route();pull();
 let last=today();
-setInterval(()=>{if(today()!==last){last=today();queue=[];renderToday();route()}},60000);
-setInterval(()=>{if(G&&api&&location.hash==='#gruppe'&&document.visibilityState==='visible'&&!document.activeElement?.matches('input'))gShow()},60000);
-addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){renderToday();if(G)pull();if(location.hash==='#gruppe')gShow()}});
+setInterval(()=>{if(today()!==last){last=today();queue=[];kView=Math.max(1,kToday());cView=Math.max(1,cToday());renderToday();route()}},60000);
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&A)pull()});
 }

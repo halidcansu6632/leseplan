@@ -4,48 +4,62 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Leseplan: Koran, Cevşen, Wörter</title>
-<meta name="claude:search" content="Ein täglicher Leseplan: jeden Tag eine Seite Koran (türkischer Diyanet- oder Medina-Mushaf), fünf Bâb Cevşen-i Kebîr und fünf neue arabische Wörter aus dem Koran als Lernkarten. Fortschritt wird abgehakt und kann in einer Gruppe mit Freunden geteilt werden. Auch bekannt als Hatim-Plan, Khatm-Tracker, Cevşen-Liste oder Vokabeltrainer.">
+<meta name="claude:search" content="Ein gemeinsamer Leseplan für eine Gruppe: jeden Tag dieselbe Koranseite (türkischer Diyanet- oder Medina-Mushaf) und dieselben fünf Bâb Cevşen-i Kebîr für alle, dazu ein persönlicher Vokabeltrainer mit Wörtern aus dem Koran. Ein Host legt Benutzer an und sieht den Fortschritt aller, Mitglieder sehen nur den eigenen. Übersetzungen auf Deutsch, Türkisch, Englisch und Russisch.">
 <meta name="theme-color" content="#6e1a26">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/ScheherazadeNew-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Scheherazade+New:wght@400;700&family=Readex+Pro:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Readex+Pro:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header><div class="w">
 <h1>Leseplan</h1>
 <p id="lead">Jeden Tag eine Seite Koran, fünf Bâb Cevşen und fünf neue Wörter.</p>
-<div class="today">
+<div class="today" id="today">
 <a href="#koran" id="tK"><b>Koran</b><span>–</span></a>
 <a href="#cevsen" id="tC"><b>Cevşen</b><span>–</span></a>
 <a href="#woerter" id="tW"><b>Wörter</b><span>–</span></a>
 </div>
 </div></header>
-<nav class="tabs" aria-label="Bereiche">
-<a href="#koran">Koran</a><a href="#cevsen">Cevşen</a><a href="#woerter">Wörter</a><a href="#gruppe">Gruppe</a><a href="#einstellungen">Einstellungen</a>
+<nav class="tabs" aria-label="Bereiche" id="tabs">
+<a href="#koran">Koran</a><a href="#cevsen">Cevşen</a><a href="#woerter">Wörter</a><a href="#verwaltung" id="tabAdmin" hidden>Verwaltung</a><a href="#konto">Konto</a>
 </nav>
 
 <main class="w">
 
+<!-- ANMELDEN -->
+<div class="panel" id="v-login" hidden>
+<div class="ph"><div><h2 id="lTitle">Anmelden</h2><small id="lSub">Mit dem Benutzernamen, den du vom Host bekommen hast.</small></div></div>
+<form class="pad" id="lForm">
+<label>Benutzername <input type="text" id="lUser" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required></label>
+<label>Passwort <input type="password" id="lPass" autocomplete="current-password" maxlength="100" required></label>
+<label id="lPass2Row" hidden>Passwort wiederholen <input type="password" id="lPass2" autocomplete="new-password" maxlength="100"></label>
+<button class="go" id="lBtn" type="submit">Anmelden</button>
+<p class="err" id="lErr" role="alert"></p>
+</form>
+</div>
+
 <!-- KORAN -->
-<div class="panel" id="v-koran">
+<div class="panel" id="v-koran" hidden>
 <div class="stats">
 <div><b id="kDay">–</b><span>Tag des Plans</span></div>
-<div><b id="kDone">0</b><span>von 604 Seiten</span></div>
+<div><b id="kDone">0</b><span>Seiten gelesen</span></div>
 <div><b id="kStreak">0</b><span>Tage in Folge</span></div>
-<div><b id="kEnd">–</b><span>Hatim geplant am</span></div>
-<div style="flex:1 1 100%"><div class="bar"><i id="kBar" style="width:0"></i></div></div>
+<div><b id="kMiss">0</b><span>nachzuholen</span></div>
 </div>
 <div class="ph">
 <div><h2 id="pTitle">Seite 1</h2><small id="pSub">Wird geladen …</small></div>
+<div class="tools">
+<select id="kMushaf" aria-label="Mushaf"><option value="tr">Türkischer Mushaf</option><option value="md">Medina-Mushaf</option></select>
+<div class="seg" role="group" aria-label="Übersetzung"><button id="lg-de">DE</button><button id="lg-tr" lang="tr">TR</button><button id="lg-en" lang="en">EN</button><button id="lg-ru" lang="ru">RU</button></div>
+</div>
 <div class="tools" role="group" aria-label="Anzeige">
 <button id="mAr">Arabisch</button>
 <button id="mBoth">Mit Übersetzung</button>
 <button id="mWbw">Wort für Wort</button>
 <button id="mTl">Nur Übersetzung</button>
-<button id="lDe">DE</button>
-<button id="lTr" lang="tr">TR</button>
 <button id="fMinus" aria-label="Schrift kleiner">A−</button>
 <button id="fPlus" aria-label="Schrift größer">A+</button>
 </div>
@@ -53,40 +67,46 @@
 <div class="note" id="kNote"></div>
 <div class="frame"><div id="kText"><div class="loading">Seite wird geladen …</div></div></div>
 <div class="act">
-<button class="go" id="kMark">Seite gelesen</button>
+<button class="go" id="kMark">Gelesen</button>
 <span id="kInfo"></span>
 <div class="nav"><button id="kPrev">‹ Zurück</button><button id="kToday">Heute</button><button id="kNext">Weiter ›</button></div>
 </div>
 </div>
-<section id="v-koran2">
-<h3>Dein Weg durch den Koran</h3>
-<p class="sub">Jede Zeile ist ein Cüz, jedes Kästchen eine Seite. Tippe auf ein Kästchen, um die Seite zu öffnen.</p>
+<section id="v-koran2" hidden>
+<h3 id="kGridTitle">Hatim 1</h3>
+<p class="sub">Jede Zeile ist ein Cüz, jedes Kästchen eine Seite und ein Tag. Tippe auf ein Kästchen, um die Seite zu öffnen.</p>
 <div id="kGrid"></div>
-<div class="leg"><span><i style="background:var(--gold)"></i>gelesen</span><span><i style="background:var(--cell);box-shadow:0 0 0 2px var(--red) inset"></i>laut Plan bis heute fällig</span><span><i style="background:var(--cell)"></i>noch offen</span></div>
+<div class="leg"><span><i class="lg-r"></i>gelesen</span><span><i class="lg-m"></i>verpasst, nachholen</span><span><i class="lg-t"></i>heute</span><span><i></i>kommt noch</span></div>
 </section>
 
 <!-- CEVSEN -->
 <div class="panel" id="v-cevsen" hidden>
 <div class="stats">
-<div><b id="cRound">1</b><span>aktueller Durchgang</span></div>
-<div><b id="cDone">0</b><span>von 100 Bâb</span></div>
-<div><b id="cFull">0</b><span>Cevşen vollendet</span></div>
+<div><b id="cRound">1</b><span>Durchgang</span></div>
+<div><b id="cDayN">1</b><span>Tag von 20</span></div>
 <div><b id="cStreak">0</b><span>Tage in Folge</span></div>
-<div style="flex:1 1 100%"><div class="bar"><i id="cBar" style="width:0"></i></div></div>
+<div><b id="cMiss">0</b><span>nachzuholen</span></div>
 </div>
 <div class="ph">
 <div><h2 id="cTitle">Bâb 1–5</h2><small id="cSub">5 Bâb am Tag, ein Durchgang dauert 20 Tage</small></div>
 <div class="tools" role="group" aria-label="Anzeige">
 <button id="cvA">Arabisch</button><button id="cvO">Okunuş</button><button id="cvM">Meal</button>
+<button id="cMinus" aria-label="Schrift kleiner">A−</button><button id="cPlus" aria-label="Schrift größer">A+</button>
 </div>
 </div>
 <div class="note" id="cNote"></div>
 <div id="cText"><div class="loading">Wird geladen …</div></div>
 <div class="act">
-<button class="go" id="cMark">5 Bâb gelesen</button>
+<button class="go" id="cMark">Gelesen</button>
 <span id="cInfo"></span>
+<div class="nav"><button id="cPrev">‹ Zurück</button><button id="cToday">Heute</button><button id="cNext">Weiter ›</button></div>
 </div>
 </div>
+<section id="v-cevsen2" hidden>
+<h3 id="cGridTitle">Durchgang 1</h3>
+<p class="sub">Jedes Kästchen ist ein Tag mit fünf Bâb.</p>
+<div class="days" id="cGrid"></div>
+</section>
 
 <!-- WOERTER -->
 <div class="panel" id="v-woerter" hidden>
@@ -95,44 +115,29 @@
 <div><b id="wCover">0 %</b><span>des Korantextes bestehen aus diesen Wörtern</span></div>
 <div><b id="wDue">0</b><span>heute zu wiederholen</span></div>
 </div>
-<div class="ph">
-<div><h2>Wörter aus dem Koran</h2><small>Die 500 häufigsten Wörter, 5 neue am Tag. Was du weißt, kommt seltener wieder.</small></div>
-</div>
+<div class="ph"><div><h2>Wörter aus dem Koran</h2><small>Dein persönlicher Wortschatz: die 500 häufigsten Wörter, 5 neue am Tag. Was du weißt, kommt seltener wieder.</small></div></div>
 <div id="wCard"></div>
 </div>
 <section id="v-woerter2" hidden>
 <details><summary>Alle Wörter ansehen</summary>
-<p class="sub">Bedeutungen stammen aus einer Wort-für-Wort-Übersetzung und passen nicht in jedem Vers gleich gut. Die Zahl sagt, wie oft die Form im Koran vorkommt.</p>
+<p class="sub">Die Bedeutungen stammen aus einer Wort-für-Wort-Übersetzung und passen nicht in jedem Vers gleich gut. Die Zahl sagt, wie oft die Form im Koran vorkommt.</p>
 <div class="scroll"><table class="vocab"><thead><tr><th>Nr.</th><th>Wort</th><th>Türkisch</th><th>Englisch</th><th class="num">Häufigkeit</th><th>Stand</th></tr></thead><tbody id="wList"></tbody></table></div>
 </details>
 </section>
 
-<!-- GRUPPE -->
-<div class="panel" id="v-gruppe" hidden>
-<div class="ph"><div><h2 id="gTitle">Gemeinsam lesen</h2><small id="gSub">Lest zusammen und seht, wie weit alle sind.</small></div></div>
-<div id="gBody" class="pad"></div>
+<!-- VERWALTUNG (Host) -->
+<div class="panel" id="v-verwaltung" hidden>
+<div class="ph"><div><h2>Verwaltung</h2><small>Nur du als Host siehst diese Seite.</small></div><button id="aRefresh">Aktualisieren</button></div>
+<div id="aBody" class="pad"><div class="loading">Wird geladen …</div></div>
 </div>
 
-<!-- EINSTELLUNGEN -->
-<div class="panel" id="v-einstellungen" hidden>
-<div class="ph"><div><h2>Einstellungen</h2></div></div>
-<div class="pad">
-<label>Mushaf <select id="sMushaf"><option value="tr">Türkischer Mushaf (Diyanet)</option><option value="md">Medina-Mushaf</option></select></label>
-<p class="sub">Beide haben 604 Seiten. Deine gelesenen Seiten bleiben beim Wechsel erhalten, die Verse auf einer Seite unterscheiden sich aber leicht.</p>
-<label>Start des Koran-Plans <input type="date" id="sKStart"></label>
-<label>Start des Cevşen-Plans <input type="date" id="sCStart"></label>
-<p class="sub">Das Startdatum bestimmt, was laut Plan heute fällig ist. Verpasste Tage kannst du jederzeit nachholen.</p>
-<div class="row">
-<button class="danger" data-reset="k">Koran zurücksetzen</button>
-<button class="danger" data-reset="c">Cevşen zurücksetzen</button>
-<button class="danger" data-reset="w">Wörter zurücksetzen</button>
-</div>
-<div class="confirm" id="sConf" hidden><span id="sConfText"></span><br><br><button class="danger" id="sYes">Ja, zurücksetzen</button> <button id="sNo">Abbrechen</button></div>
-<p class="sub" id="sSync" style="margin-top:16px"></p>
-</div>
+<!-- KONTO -->
+<div class="panel" id="v-konto" hidden>
+<div class="ph"><div><h2 id="oTitle">Konto</h2><small id="oSub"></small></div></div>
+<div class="pad" id="oBody"></div>
 </div>
 
-<p class="foot">Koran, türkischer Mushaf: Diyanet İşleri Başkanlığı, aufbereitet von alperenugus/Kuran (CC BY 4.0). Medina-Mushaf und Seitenaufteilung: Tanzil über fawazahmed0/quran-api. Deutsche Übersetzung: A. S. F. Bubenheim und N. Elyas. Türkische Übersetzung: Diyanet İşleri. Wort für Wort: Quranic Universal Library (Tarteel), türkische Fassung überarbeitet von furkancemalcaliskan. Cevşen-i Kebîr: Text, Okunuş und Meal aus sadikerd/cevsen-listesi.</p>
+<p class="foot">Koran, türkischer Mushaf: Diyanet İşleri Başkanlığı, aufbereitet von alperenugus/Kuran (CC BY 4.0). Medina-Mushaf: Tanzil. Übersetzungen: A. S. F. Bubenheim und N. Elyas (Deutsch), Diyanet İşleri (Türkisch), Saheeh International (Englisch), Elmir Kuliev (Russisch), über Tanzil. Wort für Wort: Quranic Universal Library (Tarteel), türkische Fassung überarbeitet von furkancemalcaliskan. Cevşen-i Kebîr: sadikerd/cevsen-listesi. Schrift: Scheherazade New von SIL (OFL).</p>
 </main>
 <script src="config.js"></script>
 <script src="app.js"></script>
