@@ -159,3 +159,4 @@ body[data-mushaf=md] .sura .ar{line-height:2.1;padding-top:4px}
 .meal{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:15.5px;line-height:1.65}
 .meal b{display:block;color:var(--mut);font-size:13px;letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px}
 .meal p{margin:0 0 6px}.meal .ref{font-style:italic;color:var(--mut)}
+.mk{color:var(--gold);font-family:"SN",serif;font-style:normal;padding:0 .1em}.ok .mk,.meal .mk{font-size:.95em}

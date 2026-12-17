@@ -164,11 +164,13 @@ const babsOf=d=>{const s=((d-1)*5)%100+1;return[s,s+1,s+2,s+3,s+4]};
 const roundOf=d=>Math.floor((d-1)/20)+1;
 const cMissed=()=>{const r=[];for(let d=1;d<cToday();d++)if(!S.c.d[d])r.push(d);return r};
 function cBab(x,title,id,ref){
-  const n=x.a.length,body=ref?n-1:n,ar=P.cv.s==='a',src=ar?x.a:x.o,cls=ar?'arab':'ok',L=ar?'':' lang="tr"',sep=ar?' ':', ';
+  const n=x.a.length,body=ref?n-1:n,ar=P.cv.s==='a',src=ar?x.a:x.o,cls=ar?'arab':'ok',L=ar?'':' lang="tr"';
+  const mk='<span class="mk" aria-hidden="true">٭</span>',cut=t=>t.replace(/[\s,،.;:٭]+$/,'');
+  const flow=arr=>arr.map(t=>esc(cut(t))+'\u00a0'+mk).join(' ');
   let h='<div class="bab"'+(id?' id="'+id+'"':'')+'><h4><span>'+title+'</span></h4><div class="cb">';
-  h+='<p class="'+cls+' flow"'+L+'>'+src.slice(0,body).map(esc).join(sep)+'</p>';
+  h+='<p class="'+cls+' flow"'+L+'>'+flow(src.slice(0,body))+'</p>';
   if(ref)h+='<p class="'+cls+' ref"'+L+'>'+esc(src[n-1])+'</p>';
-  if(P.cv.m){h+='<div class="meal" lang="tr"><b>Bedeutung</b><p>'+x.m.slice(0,body).map(esc).join(' ')+'</p>';if(ref)h+='<p class="ref">'+esc(x.m[n-1])+'</p>';h+='</div>'}
+  if(P.cv.m){h+='<div class="meal" lang="tr"><b>Bedeutung</b><p>'+flow(x.m.slice(0,body))+'</p>';if(ref)h+='<p class="ref">'+esc(x.m[n-1])+'</p>';h+='</div>'}
   return h+'</div></div>'}
 async function cShow(d){
   cView=Math.max(1,d||cView||1);
