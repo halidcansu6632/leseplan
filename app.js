@@ -33,7 +33,8 @@ let PL=store.get(KEY+'-plan',PLAN_DEFAULT);
 const sKey=()=>KEY+'-s-'+(A?A.username:'solo');
 const fresh=()=>({v:2,t:0,k:{d:{}},c:{d:{}},w:{cards:{},log:{}}});
 let S=Object.assign(fresh(),store.get(sKey(),{}));
-const P=Object.assign({mode:'both',lang:'de',fs:30,cfs:26,mushaf:'tr',cv:{a:1,o:1,m:0}},store.get(KEY+'-p',{}));
+const P=Object.assign({mode:'both',lang:'de',fs:30,cfs:26,mushaf:'tr',cv:{s:'a',m:1}},store.get(KEY+'-p',{}));
+if(!P.cv||!P.cv.s)P.cv={s:P.cv&&!P.cv.a&&P.cv.o?'o':'a',m:1};
 const savePrefs=()=>store.set(KEY+'-p',P);
 let syncTimer=null,syncMsg='';
 function save(){S.t=Date.now();store.set(sKey(),S);renderToday();if(A&&api){clearTimeout(syncTimer);syncTimer=setTimeout(push,1000)}}
@@ -62,7 +63,14 @@ const hatimOf=d=>Math.floor((d-1)/604)+1;
 const dateOf=(start,d)=>addDays(start,d-1);
 const kMissed=()=>{const r=[];for(let d=1;d<kToday();d++)if(!S.k.d[d])r.push(d);return r};
 const dataDir=()=>'data/'+(P.mushaf==='md'?'md':'tr')+'/';
-async function loadMeta(){if(metaFor!==P.mushaf){meta=await getJSON(dataDir()+'meta.json');metaFor=P.mushaf}document.body.dataset.mushaf=P.mushaf}
+async function loadMeta(){if(metaFor!==P.mushaf){meta=await getJSON(dataDir()+'meta.json');metaFor=P.mushaf;fillJump()}document.body.dataset.mushaf=P.mushaf}
+function fillJump(){
+  let o='';for(let p=1;p<=604;p++)o+='<option value="'+p+'">'+p+'</option>';$('jP').innerHTML=o;
+  $('jS').innerHTML=meta.s.map((x,i)=>'<option value="'+(i+1)+'">'+(i+1)+'. '+esc(x[0])+'</option>').join('');
+  o='';for(let j=1;j<=30;j++)o+='<option value="'+j+'">'+j+'</option>';$('jJ').innerHTML=o;
+}
+function kSync(p,s){$('jP').value=p;$('jS').value=s;$('jJ').value=meta.j[p-1]}
+function kGoPage(p,s){const h=hatimOf(Math.max(1,kView));kShow((h-1)*604+p,s)}
 const getPage=async p=>(await getJSON(dataDir()+pad(Math.floor((p-1)/20))+'.json'))[(p-1)%20];
 
 function kStats(){
@@ -81,7 +89,7 @@ function kGrid(){
   $('kGrid').innerHTML=Object.entries(rows).map(([j,ps])=>'<div class="juz"><span>Cüz '+j+'</span><div class="cells">'+ps.map(p=>{const d=base+p,c=S.k.d[d]?'r':d<t?'m':d===t?'t':'';
     return '<button class="cell '+c+(d===kView?' cur':'')+'" data-d="'+d+'" title="Seite '+p+', '+fmtShort(dateOf(PL.k_start,d))+'" aria-label="Seite '+p+', '+fmt(dateOf(PL.k_start,d))+(S.k.d[d]?', gelesen':'')+'"></button>'}).join('')+'</div></div>').join('');
 }
-async function kShow(d){
+async function kShow(d,focus){
   kView=Math.max(1,d||1);
   const my=++tok,t=kToday(),p=pageOf(kView),read=S.k.d[kView],miss=kMissed();
   $('pTitle').textContent='Seite '+p;
@@ -104,7 +112,7 @@ async function kShow(d){
     const tr={},wb={};
     await Promise.all(ss.map(async s=>{if(P.mode!=='ar')tr[s]=await getJSON('data/t/'+P.lang+'/'+pad(s,3)+'.json');if(P.mode==='wbw')wb[s]=await getJSON('data/w/'+pad(s,3)+'.json')}));
     let bism='';if(P.mode==='tl')bism=(await getJSON('data/t/'+P.lang+'/001.json'))[0];
-    if(my===tok){kRender(vs,tr,wb,bism);$('pSub').textContent='Tag '+kView+' · '+(hatimOf(kView)>1?'Hatim '+hatimOf(kView)+' · ':'')+'Cüz '+meta.j[p-1]+' · '+ss.map(s=>meta.s[s-1][0]).join(', ');kGrid()}
+    if(my===tok){kRender(vs,tr,wb,bism);kSync(p,focus&&ss.includes(focus)?focus:ss[0]);if(focus){const el=$('su'+focus);if(el)el.scrollIntoView({behavior:smooth(),block:'start'})}$('pSub').textContent='Tag '+kView+' · '+(hatimOf(kView)>1?'Hatim '+hatimOf(kView)+' · ':'')+'Cüz '+meta.j[p-1]+' · '+ss.map(s=>meta.s[s-1][0]).join(', ');kGrid()}
   }catch(e){if(my===tok)$('kText').innerHTML='<div class="loading">Die Seite konnte nicht geladen werden. Bitte prüfe die Verbindung.</div>'}
 }
 function kRender(vs,tr,wb,bism){
@@ -112,19 +120,24 @@ function kRender(vs,tr,wb,bism){
   document.documentElement.style.setProperty('--fs',P.fs+'px');
   let h='',run=[];
   const flush=()=>{if(run.length)h+='<div class="arab">'+run.join(' ')+'</div>';run=[]};
-  for(const[s,v,ar,sj]of vs){
-    let tx=tr[s]?tr[s][v-1]:'';
-    if(tx&&v>1&&tr[s][v-2]===tx)tx=({de:'(zusammen mit Vers '+(v-1)+' übersetzt)',tr:'('+(v-1)+'. ayetle birlikte meali verilmiştir)',en:'(translated together with verse '+(v-1)+')',ru:'(переведено вместе с аятом '+(v-1)+')'})[P.lang];
+  const groups=[];
+  for(const x of vs){const[s,v]=x,g=groups[groups.length-1],t=tr[s];
+    if(t&&v>1&&t[v-1]===t[v-2]&&g&&g.s===s&&g.vs[g.vs.length-1][1]===v-1)g.vs.push(x);else groups.push({s,vs:[x]})}
+  for(const g of groups){
+    const s=g.s,v=g.vs[0][1],t=tr[s],tx=t?t[v-1]:'';
     if(v===1){flush();const sm=meta.s[s-1];
-      h+='<div class="sura"><div class="ar">'+esc(sm[1])+'</div><small>Sure '+s+' · '+esc(sm[0])+' · '+sm[2]+' Verse</small></div>';
+      h+='<div class="sura" id="su'+s+'"><div class="ar">'+esc(sm[1])+'</div><small>Sure '+s+' · '+esc(sm[0])+' · '+sm[2]+' Verse</small></div>';
       if(sm[3])h+=m==='tl'?'<p class="tl" style="text-align:center"'+L+'><i>'+esc(bism)+'</i></p>':'<div class="bism">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحٖیمِ</div>';
     }
-    const a=esc(ar)+(sj?' <span class="n" title="Secde">۩</span>':'')+' <span class="n">﴿'+arNum(v)+'﴾</span>';
-    if(m==='ar')run.push(a);
-    else if(m==='tl')h+='<div class="v"><div class="tl"'+L+'><sup>'+s+':'+v+'</sup>'+esc(tx)+'</div></div>';
-    else if(m==='wbw'){const ws=(wb[s]&&wb[s][v-1])||[];
-      h+='<div class="v"><div class="wbw"><div class="vn">'+arNum(v)+'</div>'+ws.map(w=>'<div><b>'+esc(w[0])+'</b><span lang="tr">'+esc(w[1])+'</span><span lang="en">'+esc(w[2])+'</span></div>').join('')+'</div><div class="tl"'+L+'><sup>'+v+'</sup>'+esc(tx)+'</div></div>'}
-    else h+='<div class="v"><div class="arab">'+a+'</div><div class="tl"'+L+'><sup>'+v+'</sup>'+esc(tx)+'</div></div>';
+    let a1=v,a2=g.vs[g.vs.length-1][1];
+    if(t){while(a1>1&&t[a1-2]===tx)a1--;while(a2<t.length&&t[a2]===tx)a2++}
+    const lbl=a1===a2?''+a1:a1+'–'+a2;
+    const arab=g.vs.map(([,vv,ar,sj])=>esc(ar)+(sj?' <span class="n" title="Secde">۩</span>':'')+' <span class="n">﴿'+arNum(vv)+'﴾</span>').join(' ');
+    if(m==='ar')run.push(arab);
+    else if(m==='tl')h+='<div class="v"><div class="tl"'+L+'><sup>'+s+':'+lbl+'</sup>'+esc(tx)+'</div></div>';
+    else if(m==='wbw'){
+      h+='<div class="v">'+g.vs.map(([,vv])=>{const ws=(wb[s]&&wb[s][vv-1])||[];return '<div class="wbw"><div class="vn">'+arNum(vv)+'</div>'+ws.map(w=>'<div><b>'+esc(w[0])+'</b><span lang="tr">'+esc(w[1])+'</span><span lang="en">'+esc(w[2])+'</span></div>').join('')+'</div>'}).join('')+'<div class="tl"'+L+'><sup>'+lbl+'</sup>'+esc(tx)+'</div></div>'}
+    else h+='<div class="v"><div class="arab">'+arab+'</div><div class="tl"'+L+'><sup>'+lbl+'</sup>'+esc(tx)+'</div></div>';
   }
   flush();
   if(m==='wbw')h='<p class="sub">Unter jedem Wort steht die Bedeutung auf Türkisch und Englisch. Die Wörter sind in Medina-Schreibweise.</p>'+h;
@@ -149,6 +162,7 @@ const cToday=()=>days(PL.c_start,today())+1;
 const babsOf=d=>{const s=((d-1)*5)%100+1;return[s,s+1,s+2,s+3,s+4]};
 const roundOf=d=>Math.floor((d-1)/20)+1;
 const cMissed=()=>{const r=[];for(let d=1;d<cToday();d++)if(!S.c.d[d])r.push(d);return r};
+function cLine(x,i){return '<li>'+(P.cv.s==='a'?'<div class="arab">'+esc(x.a[i])+'</div>':'<div class="ok" lang="tr">'+esc(x.o[i])+'</div>')+(P.cv.m?'<div class="mm" lang="tr">'+esc(x.m[i])+'</div>':'')+'</li>'}
 async function cShow(d){
   cView=Math.max(1,d||cView||1);
   const t=cToday(),bs=babsOf(cView),read=S.c.d[cView],miss=cMissed();
@@ -162,13 +176,15 @@ async function cShow(d){
   else{m.textContent='5 Bâb gelesen';m.disabled=cView>t;m.className='go'}
   $('cInfo').textContent=read?'Gelesen am '+fmt(read):cView>t?'Ist am '+fmt(dateOf(PL.c_start,cView))+' dran':cView===t?'Die Bâb für heute':'Verpasst';
   $('cNote').innerHTML=t<1?'Der gemeinsame Cevşen-Plan beginnt am '+fmt(PL.c_start)+'.':miss.length&&(read||!miss.includes(cView))?'Du hast '+miss.length+' Tag'+(miss.length>1?'e':'')+' verpasst. <button class="link" data-goto-c="'+miss[0]+'">Bâb '+babsOf(miss[0])[0]+'–'+babsOf(miss[0])[4]+' nachholen</button>':cView===t&&read?'Deine 5 Bâb für heute sind gelesen.':'';
-  [['cvA','a'],['cvO','o'],['cvM','m']].forEach(([i,k])=>$(i).setAttribute('aria-pressed',!!P.cv[k]));
+  $('cvA').setAttribute('aria-pressed',P.cv.s==='a');$('cvO').setAttribute('aria-pressed',P.cv.s==='o');$('cvM').setAttribute('aria-pressed',!!P.cv.m);
+  if(!$('jB').options.length){let o='';for(let b=1;b<=100;b++)o+='<option value="'+b+'">'+b+'</option>';$('jB').innerHTML=o}
+  if(!bs.includes(+$('jB').value))$('jB').value=bs[0];
   document.documentElement.style.setProperty('--cfs',P.cfs+'px');
   cGrid();
   try{if(!cev)cev=await getJSON('data/cevsen.json')}catch(e){$('cText').innerHTML='<div class="loading">Cevşen konnte nicht geladen werden.</div>';return}
   $('cText').innerHTML=bs.map(b=>{const x=cev[b-1],len=x.a.length;
-    let li='';for(let i=0;i<len;i++)li+='<li>'+(P.cv.a&&x.a[i]?'<div class="arab">'+esc(x.a[i])+'</div>':'')+(P.cv.o&&x.o[i]?'<div class="ok" lang="tr">'+esc(x.o[i])+'</div>':'')+(P.cv.m&&x.m[i]?'<div class="mm" lang="tr">'+esc(x.m[i])+'</div>':'')+'</li>';
-    return '<div class="bab"><h4><span>Bâb '+b+'</span></h4><ol>'+li+'</ol></div>'}).join('')+(bs.includes(100)&&cev[100]?'<div class="bab"><h4><span>Schlussgebet</span></h4><ol class="dua">'+cev[100].a.map((_,i)=>'<li>'+(P.cv.a?'<div class="arab">'+esc(cev[100].a[i])+'</div>':'')+(P.cv.o?'<div class="ok" lang="tr">'+esc(cev[100].o[i])+'</div>':'')+(P.cv.m?'<div class="mm" lang="tr">'+esc(cev[100].m[i])+'</div>':'')+'</li>').join('')+'</ol></div>':'');
+    let li='';for(let i=0;i<len;i++)li+=cLine(x,i);
+    return '<div class="bab" id="bab'+b+'"><h4><span>Bâb '+b+'</span></h4><ol>'+li+'</ol></div>'}).join('')+(bs.includes(100)&&cev[100]?'<div class="bab"><h4><span>Schlussgebet</span></h4><ol class="dua">'+cev[100].a.map((_,i)=>cLine(cev[100],i)).join('')+'</ol></div>':'');
 }
 function cGrid(){
   const r=roundOf(cView),base=(r-1)*20,t=cToday();
@@ -206,7 +222,7 @@ async function wShow(){
 function wCardRender(){
   const v=voc[cur],isNew=!S.w.cards[cur];
   $('wCard').innerHTML='<div class="card"><div class="meta">'+(isNew?'Neues Wort':'Wiederholung')+' · noch '+queue.length+' heute</div><div class="big">'+esc(v[0])+'</div>'+
-  (shown?'<div class="mean" lang="tr">'+esc(v[1])+'</div><div class="en" lang="en">'+esc(v[2])+'</div><div class="meta">Kommt '+v[3]+'-mal im Koran vor, zuerst in Sure '+esc(v[4].split(':').slice(0,2).join(':'))+'</div><div class="btns"><button class="bad" id="wNo">Wusste ich nicht</button><button class="good" id="wYes">Wusste ich</button></div>':
+  (shown?'<div class="mean">'+esc(v[5])+'</div><div class="en" lang="tr">TR: '+esc(v[1])+'</div><div class="en" lang="en">EN: '+esc(v[2])+'</div><div class="meta">Kommt '+v[3]+'-mal im Koran vor, zuerst in Sure '+esc(v[4].split(':').slice(0,2).join(':'))+'</div><div class="btns"><button class="bad" id="wNo">Wusste ich nicht</button><button class="good" id="wYes">Wusste ich</button></div>':
   '<div class="btns"><button class="go" id="wShow">Bedeutung zeigen</button></div>')+'</div>';
 }
 function wAnswer(ok){
@@ -227,7 +243,7 @@ function wStats(){
 function wList(){
   if(!$('v-woerter2').querySelector('details').open)return;
   const st=i=>{const c=S.w.cards[i];return !c?'neu':c[0]>=4?'sicher':'gelernt'};
-  $('wList').innerHTML=voc.map((v,i)=>'<tr><td>'+(i+1)+'</td><td class="ar">'+esc(v[0])+'</td><td lang="tr">'+esc(v[1])+'</td><td lang="en">'+esc(v[2])+'</td><td class="num">'+v[3]+'</td><td>'+st(i)+'</td></tr>').join('');
+  $('wList').innerHTML=voc.map((v,i)=>'<tr><td>'+(i+1)+'</td><td class="ar">'+esc(v[0])+'</td><td>'+esc(v[5])+'</td><td lang="tr">'+esc(v[1])+'</td><td lang="en">'+esc(v[2])+'</td><td class="num">'+v[3]+'</td><td>'+st(i)+'</td></tr>').join('');
 }
 
 // ---------- Verwaltung (Host) ----------
@@ -331,7 +347,11 @@ $('kGrid').onclick=e=>{const b=e.target.closest('.cell');if(b){kShow(+b.dataset.
 $('cPrev').onclick=()=>cShow(cView-1);$('cNext').onclick=()=>cShow(cView+1);$('cToday').onclick=()=>cShow(Math.max(1,cToday()));
 $('cMark').onclick=cMark;
 $('cGrid').onclick=e=>{const b=e.target.closest('.day');if(b){cShow(+b.dataset.d);$('v-cevsen').scrollIntoView({behavior:smooth()})}};
-[['cvA','a'],['cvO','o'],['cvM','m']].forEach(([i,k])=>$(i).onclick=()=>{P.cv[k]=P.cv[k]?0:1;if(!P.cv.a&&!P.cv.o&&!P.cv.m)P.cv.a=1;savePrefs();cShow(cView)});
+$('cvA').onclick=()=>{P.cv.s='a';savePrefs();cShow(cView)};$('cvO').onclick=()=>{P.cv.s='o';savePrefs();cShow(cView)};$('cvM').onclick=()=>{P.cv.m=P.cv.m?0:1;savePrefs();cShow(cView)};
+$('jB').onchange=async e=>{const b=+e.target.value,r=roundOf(Math.max(1,cView));await cShow((r-1)*20+Math.ceil(b/5));$('jB').value=b;const el=$('bab'+b);if(el)el.scrollIntoView({behavior:smooth(),block:'start'})};
+$('jP').onchange=e=>kGoPage(+e.target.value);
+$('jS').onchange=e=>{const x=+e.target.value;kGoPage(meta.sp[x-1],x)};
+$('jJ').onchange=e=>{const j=+e.target.value;kGoPage(meta.j.indexOf(j)+1)};
 document.addEventListener('click',e=>{const k=e.target.closest('[data-goto-k]'),c=e.target.closest('[data-goto-c]');if(k)kShow(+k.dataset.gotoK);if(c)cShow(+c.dataset.gotoC)});
 $('wCard').onclick=e=>{const id=e.target.id;
   if(id==='wShow'){shown=true;wCardRender()}else if(id==='wYes')wAnswer(true);else if(id==='wNo')wAnswer(false);

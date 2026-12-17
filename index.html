@@ -43,6 +43,7 @@
 
 <!-- KORAN -->
 <div class="panel" id="v-koran" hidden>
+<div class="jump" role="group" aria-label="Seite wählen"><label>Seite <select id="jP"></select></label><label>Sure <select id="jS"></select></label><label>Cüz <select id="jJ"></select></label></div>
 <div class="stats">
 <div><b id="kDay">–</b><span>Tag des Plans</span></div>
 <div><b id="kDone">0</b><span>Seiten gelesen</span></div>
@@ -81,6 +82,7 @@
 
 <!-- CEVSEN -->
 <div class="panel" id="v-cevsen" hidden>
+<div class="jump" role="group" aria-label="Bâb wählen"><label>Bâb <select id="jB"></select></label></div>
 <div class="stats">
 <div><b id="cRound">1</b><span>Durchgang</span></div>
 <div><b id="cDayN">1</b><span>Tag von 20</span></div>
@@ -90,7 +92,7 @@
 <div class="ph">
 <div><h2 id="cTitle">Bâb 1–5</h2><small id="cSub">5 Bâb am Tag, ein Durchgang dauert 20 Tage</small></div>
 <div class="tools" role="group" aria-label="Anzeige">
-<button id="cvA">Arabisch</button><button id="cvO">Okunuş</button><button id="cvM">Meal</button>
+<div class="seg" role="group" aria-label="Schrift"><button id="cvA">Arabisch</button><button id="cvO" lang="tr">Türkisch</button></div><button id="cvM">Bedeutung</button>
 <button id="cMinus" aria-label="Schrift kleiner">A−</button><button id="cPlus" aria-label="Schrift größer">A+</button>
 </div>
 </div>
@@ -120,8 +122,8 @@
 </div>
 <section id="v-woerter2" hidden>
 <details><summary>Alle Wörter ansehen</summary>
-<p class="sub">Die Bedeutungen stammen aus einer Wort-für-Wort-Übersetzung und passen nicht in jedem Vers gleich gut. Die Zahl sagt, wie oft die Form im Koran vorkommt.</p>
-<div class="scroll"><table class="vocab"><thead><tr><th>Nr.</th><th>Wort</th><th>Türkisch</th><th>Englisch</th><th class="num">Häufigkeit</th><th>Stand</th></tr></thead><tbody id="wList"></tbody></table></div>
+<p class="sub">Die türkischen und englischen Bedeutungen stammen aus einer Wort-für-Wort-Übersetzung, die deutschen wurden dazu ergänzt. Sie passen nicht in jedem Vers gleich gut. Die Zahl sagt, wie oft die Form im Koran vorkommt.</p>
+<div class="scroll"><table class="vocab"><thead><tr><th>Nr.</th><th>Wort</th><th>Deutsch</th><th>Türkisch</th><th>Englisch</th><th class="num">Häufigkeit</th><th>Stand</th></tr></thead><tbody id="wList"></tbody></table></div>
 </details>
 </section>
 

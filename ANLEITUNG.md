@@ -74,7 +74,7 @@ Die Seite im Handy-Browser öffnen und „Zum Home-Bildschirm hinzufügen“ wä
 
 Hinweise zum Cevşen-Text: Die meisten Bâb haben 10 Namen, Bâb 24 hat 11, Bâb 73 und 86 haben 9. So steht es in allen gängigen Ausgaben. Nach Bâb 100 folgt das Schlussgebet.
 
-Hinweis zur türkischen Übersetzung (Diyanet Vakfı): An 10 Stellen sind zwei Verse gemeinsam übersetzt (z. B. 3:166–167, 20:2–3). Beim zweiten Vers steht dann ein Hinweis statt des doppelten Textes.
+Hinweis zur türkischen Übersetzung (Diyanet Vakfı): An 10 Stellen sind zwei Verse gemeinsam übersetzt (z. B. 3:166–167, 20:2–3). Diese Verse werden auf der Seite zusammen angezeigt, mit einer gemeinsamen Übersetzung (z. B. „2–3“).
 
 Der Wortschatz besteht aus den 500 häufigsten Wortformen im Koran (sie machen etwa 58 % des Textes aus). Die Bedeutungen sind die jeweils häufigste Wort-für-Wort-Übersetzung und passen nicht in jedem Vers gleich gut.
 
