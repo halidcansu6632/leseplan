@@ -9,7 +9,7 @@ Die Seite besteht nur aus Dateien (HTML, CSS, JavaScript, JSON). Sie braucht kei
 1. Lege auf github.com ein neues Repository an, zum Beispiel `leseplan`.
 2. Lade den gesamten Inhalt dieses Ordners hoch (über „Add file“ → „Upload files“; auch die Ordner `data/` usw.).
 3. Gehe zu „Settings“ → „Pages“. Wähle bei „Source“ den Branch `main` und den Ordner `/ (root)` aus und speichere.
-4. Nach etwa einer Minute ist die Seite unter `https://DEINNAME.github.io/leseplan/` erreichbar.
+4. Nach etwa einer Minute ist die Seite unter `https://DEINNAME.github.io/leseplan/` erreichbar. Heißt das Repository genau `DEINNAME.github.io`, ist die Adresse kürzer: `https://DEINNAME.github.io/`.
 
 Netlify oder ein eigener Webspace gehen genauso: einfach alle Dateien hochladen.
 
