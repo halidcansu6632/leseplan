@@ -67,12 +67,14 @@ Die Seite im Handy-Browser öffnen und „Zum Home-Bildschirm hinzufügen“ wä
 |---|---|---|
 | Koran, türkischer Mushaf (Diyanet), Seitenaufteilung | Diyanet İşleri Başkanlığı, aufbereitet in github.com/alperenugus/Kuran | CC BY 4.0, Quellenangabe nötig |
 | Koran, Medina-Mushaf | Tanzil, über github.com/fawazahmed0/quran-api | Text unverändert |
-| Übersetzungen | Deutsch: A. S. F. Bubenheim und N. Elyas; Türkisch: Diyanet İşleri; Englisch: Saheeh International; Russisch: Elmir Kuliev (alle über Tanzil) | nur nicht-kommerziell, mit Quellenangabe |
+| Übersetzungen | Deutsch: A. S. F. Bubenheim und N. Elyas; Türkisch: Diyanet Vakfı; Englisch: Saheeh International; Russisch: Elmir Kuliev (alle über Tanzil) | nur nicht-kommerziell, mit Quellenangabe |
 | Arabische Schrift | Scheherazade New von SIL, in `fonts/` | SIL Open Font License (`fonts/OFL.txt`); Kesra unter Şedde steht unter dem Buchstaben |
 | Wort für Wort, Wortschatz | Quranic Universal Library (Tarteel); türkische Fassung überarbeitet in github.com/furkancemalcaliskan/qul-turkish-wbw-translation | Lizenz laut QUL ungeklärt |
-| Cevşen-i Kebîr (Arabisch, Okunuş, Meal) | github.com/sadikerd/cevsen-listesi | ohne Lizenzangabe; das Projekt nennt sich „nur für interne Nutzung“. Vor einer öffentlichen Weitergabe beim Autor nachfragen oder durch eine eigene Quelle ersetzen |
+| Cevşen-i Kebîr (Arabisch, Okunuş, Meal) | github.com/alperenugus/Cevsen (mit mehreren Ausgaben abgeglichen) | CC BY 4.0, Quellenangabe nötig; der Text selbst ist gemeinfrei |
 
-Bekannte Lücken im Cevşen-Text: In Bâb 72 fehlt im Meal die Zeile zu „Yâ Mübdî“, deshalb sind Arabisch und Meal dort um eine Zeile verschoben.
+Hinweise zum Cevşen-Text: Die meisten Bâb haben 10 Namen, Bâb 24 hat 11, Bâb 73 und 86 haben 9. So steht es in allen gängigen Ausgaben. Nach Bâb 100 folgt das Schlussgebet.
+
+Hinweis zur türkischen Übersetzung (Diyanet Vakfı): An 10 Stellen sind zwei Verse gemeinsam übersetzt (z. B. 3:166–167, 20:2–3). Beim zweiten Vers steht dann ein Hinweis statt des doppelten Textes.
 
 Der Wortschatz besteht aus den 500 häufigsten Wortformen im Koran (sie machen etwa 58 % des Textes aus). Die Bedeutungen sind die jeweils häufigste Wort-für-Wort-Übersetzung und passen nicht in jedem Vers gleich gut.
 

@@ -113,7 +113,8 @@ function kRender(vs,tr,wb,bism){
   let h='',run=[];
   const flush=()=>{if(run.length)h+='<div class="arab">'+run.join(' ')+'</div>';run=[]};
   for(const[s,v,ar,sj]of vs){
-    const tx=tr[s]?tr[s][v-1]:'';
+    let tx=tr[s]?tr[s][v-1]:'';
+    if(tx&&v>1&&tr[s][v-2]===tx)tx=({de:'(zusammen mit Vers '+(v-1)+' übersetzt)',tr:'('+(v-1)+'. ayetle birlikte meali verilmiştir)',en:'(translated together with verse '+(v-1)+')',ru:'(переведено вместе с аятом '+(v-1)+')'})[P.lang];
     if(v===1){flush();const sm=meta.s[s-1];
       h+='<div class="sura"><div class="ar">'+esc(sm[1])+'</div><small>Sure '+s+' · '+esc(sm[0])+' · '+sm[2]+' Verse</small></div>';
       if(sm[3])h+=m==='tl'?'<p class="tl" style="text-align:center"'+L+'><i>'+esc(bism)+'</i></p>':'<div class="bism">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحٖیمِ</div>';
@@ -165,9 +166,9 @@ async function cShow(d){
   document.documentElement.style.setProperty('--cfs',P.cfs+'px');
   cGrid();
   try{if(!cev)cev=await getJSON('data/cevsen.json')}catch(e){$('cText').innerHTML='<div class="loading">Cevşen konnte nicht geladen werden.</div>';return}
-  $('cText').innerHTML=bs.map(b=>{const x=cev[b-1],len=Math.max(x.a.length,x.o.length,x.m.length);
+  $('cText').innerHTML=bs.map(b=>{const x=cev[b-1],len=x.a.length;
     let li='';for(let i=0;i<len;i++)li+='<li>'+(P.cv.a&&x.a[i]?'<div class="arab">'+esc(x.a[i])+'</div>':'')+(P.cv.o&&x.o[i]?'<div class="ok" lang="tr">'+esc(x.o[i])+'</div>':'')+(P.cv.m&&x.m[i]?'<div class="mm" lang="tr">'+esc(x.m[i])+'</div>':'')+'</li>';
-    return '<div class="bab"><h4><span>Bâb '+b+'</span></h4><ol>'+li+'</ol></div>'}).join('');
+    return '<div class="bab"><h4><span>Bâb '+b+'</span></h4><ol>'+li+'</ol></div>'}).join('')+(bs.includes(100)&&cev[100]?'<div class="bab"><h4><span>Schlussgebet</span></h4><ol class="dua">'+cev[100].a.map((_,i)=>'<li>'+(P.cv.a?'<div class="arab">'+esc(cev[100].a[i])+'</div>':'')+(P.cv.o?'<div class="ok" lang="tr">'+esc(cev[100].o[i])+'</div>':'')+(P.cv.m?'<div class="mm" lang="tr">'+esc(cev[100].m[i])+'</div>':'')+'</li>').join('')+'</ol></div>':'');
 }
 function cGrid(){
   const r=roundOf(cView),base=(r-1)*20,t=cToday();
