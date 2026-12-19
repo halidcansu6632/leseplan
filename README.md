@@ -33,6 +33,13 @@ window.LESEPLAN_CONFIG = {
 
 5. Öffne die Seite. Beim ersten Aufruf fragt sie nach dem **Host**: Lege dort sofort deinen eigenen Benutzernamen und ein Passwort fest. Danach kann niemand sonst mehr Host werden.
 
+### Startseite
+
+Nach der Anmeldung öffnet sich die Startseite:
+
+- **Gebetszeiten** für den eigenen Standort („Meinen Standort verwenden“) oder eine gewählte Stadt. Berechnet wird auf dem Gerät, der Standort bleibt auf dem Gerät. Methode (Diyanet, Muslim World League usw.) und İkindi-Berechnung lassen sich unter „Berechnung einstellen“ ändern.
+- **Hadith des Tages** aus Sahih al-Buhari, der Reihe nach: Am 19. Dezember 2026 war Hadith Nr. 1 dran, danach jeden Tag der nächste. Alle sehen am selben Tag denselben Hadith. Mit „Gestern“ kann man frühere nachlesen.
+
 ### Als Host
 
 Im Reiter **Verwaltung**:
@@ -72,6 +79,8 @@ Die Seite im Handy-Browser öffnen und „Zum Home-Bildschirm hinzufügen“ wä
 | Arabische Schrift | Scheherazade New von SIL, in `fonts/` | SIL Open Font License (`fonts/OFL.txt`); Kesra unter Şedde steht unter dem Buchstaben |
 | Wort für Wort, Wortschatz | Quranic Universal Library (Tarteel); türkische Fassung überarbeitet in github.com/furkancemalcaliskan/qul-turkish-wbw-translation | Lizenz laut QUL ungeklärt |
 | Cevşen-i Kebîr (Arabisch, Okunuş, Meal) | github.com/alperenugus/Cevsen (mit mehreren Ausgaben abgeglichen) | CC BY 4.0, Quellenangabe nötig; der Text selbst ist gemeinfrei |
+| Hadith des Tages: Sahih al-Buhari (Arabisch, Türkisch, Englisch, Russisch) | github.com/fawazahmed0/hadith-api | gemeinfrei (Unlicense) |
+| Gebetszeiten (Berechnung) | adhan-js von Batoul Apps, Datei js/adhan.min.js | MIT |
 
 Hinweise zum Cevşen-Text: Die meisten Bâb haben 10 Namen, Bâb 24 hat 11, Bâb 73 und 86 haben 9. So steht es in allen gängigen Ausgaben. Nach Bâb 100 folgt das Schlussgebet.
 

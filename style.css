@@ -160,3 +160,19 @@ body[data-mushaf=md] .sura .ar{line-height:2.1;padding-top:4px}
 .meal b{display:block;color:var(--mut);font-size:13px;letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px}
 .meal p{margin:0 0 6px}.meal .ref{font-style:italic;color:var(--mut)}
 .mk{color:var(--gold);font-family:"SN",serif;font-style:normal;padding:0 .1em}.ok .mk,.meal .mk{font-size:.95em}
+.gnext{font-size:17px;margin-bottom:12px}.gnext span{color:var(--mut)}
+.ptimes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.pt{border:1px solid var(--line);border-radius:12px;padding:10px 8px;text-align:center;display:flex;flex-direction:column;gap:2px}
+.pt span{font-weight:700;font-size:15px}.pt b{font-size:24px;font-variant-numeric:tabular-nums}.pt small{color:var(--mut);font-size:12.5px;line-height:1.25}
+.pt.past{opacity:.55}
+.pt.next{background:var(--red);border-color:var(--red);color:#fff}.pt.next small{color:#f1d6da}
+.gset{padding:0 18px 16px}.gset summary{cursor:pointer;color:var(--mut);padding:6px 0}.gset .row{display:flex;flex-wrap:wrap;gap:10px 16px;margin:8px 0}
+.gset label{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.hpanel{margin-top:18px;border-radius:18px}
+.hadith{font-size:17px;line-height:1.7}.hadith p{margin:0 0 10px}
+.har{margin-top:6px;border-top:1px solid var(--line);padding-top:8px}.har summary{cursor:pointer;color:var(--mut)}
+.har .arab{font-family:"SN",serif;font-size:24px;line-height:2;direction:rtl;text-align:right;margin-top:8px}
+@media(max-width:700px){.ptimes{grid-template-columns:repeat(3,minmax(0,1fr))}.pt b{font-size:21px}}
+details.gset{border:0;border-radius:0;background:none;padding:0 18px 16px}
+details.har{border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:8px 0 0}
+@media(max-width:600px){nav.tabs{gap:2px}nav.tabs a{padding:10px 9px;font-size:15px}}

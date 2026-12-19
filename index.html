@@ -24,7 +24,7 @@
 </div>
 </div></header>
 <nav class="tabs" aria-label="Bereiche" id="tabs">
-<a href="#koran">Koran</a><a href="#cevsen">Cevşen</a><a href="#woerter">Wörter</a><a href="#verwaltung" id="tabAdmin" hidden>Verwaltung</a><a href="#konto">Konto</a>
+<a href="#start">Start</a><a href="#koran">Koran</a><a href="#cevsen">Cevşen</a><a href="#woerter">Wörter</a><a href="#verwaltung" id="tabAdmin" hidden>Verwaltung</a><a href="#konto">Konto</a>
 </nav>
 
 <main class="w">
@@ -40,6 +40,25 @@
 <p class="err" id="lErr" role="alert"></p>
 </form>
 </div>
+
+<!-- START -->
+<div class="panel" id="v-start" hidden>
+<div class="ph"><div><h2>Gebetszeiten</h2><small id="gSub">Standort wählen</small></div>
+<div class="tools"><button id="gLoc">Meinen Standort verwenden</button><select id="gCity" aria-label="Stadt wählen"></select></div></div>
+<div id="gBody" class="pad"></div>
+<details class="gset"><summary>Berechnung einstellen</summary><div class="row">
+<label>Methode <select id="gMethod"><option value="Turkey">Diyanet (Türkei)</option><option value="MuslimWorldLeague">Muslim World League</option><option value="MoonsightingCommittee">Moonsighting Committee</option><option value="NorthAmerica">ISNA (Nordamerika)</option><option value="UmmAlQura">Umm al-Qura (Mekka)</option><option value="Egyptian">Ägypten</option></select></label>
+<label>İkindi (Asr) <select id="gMadhab"><option value="shafi">Standard (Diyanet)</option><option value="hanafi">Hanafi (später)</option></select></label>
+</div><p class="sub">Die Zeiten werden auf deinem Gerät berechnet. Dein Standort wird nur auf diesem Gerät gespeichert und nicht weitergegeben. Je nach Moschee können die Zeiten um einige Minuten abweichen, im Sommer in Mitteleuropa auch mehr, weil es dort für İmsak und Yatsı unterschiedliche Regeln gibt.</p></details>
+</div>
+<section id="v-start2" hidden>
+<div class="panel hpanel">
+<div class="ph"><div><h2>Hadith des Tages</h2><small id="hSub"></small></div>
+<div class="seg" role="group" aria-label="Sprache"><button id="hl-tr" lang="tr">TR</button><button id="hl-en" lang="en">EN</button><button id="hl-ru" lang="ru">RU</button></div></div>
+<div id="hText" class="pad"><div class="loading">Wird geladen …</div></div>
+<div class="act"><span id="hInfo"></span><div class="nav"><button id="hPrev">‹ Gestern</button><button id="hToday">Heute</button><button id="hNext">Weiter ›</button></div></div>
+</div>
+</section>
 
 <!-- KORAN -->
 <div class="panel" id="v-koran" hidden>
@@ -139,8 +158,9 @@
 <div class="pad" id="oBody"></div>
 </div>
 
-<p class="foot">Koran, türkischer Mushaf: Diyanet İşleri Başkanlığı, aufbereitet von alperenugus/Kuran (CC BY 4.0). Medina-Mushaf: Tanzil. Übersetzungen: A. S. F. Bubenheim und N. Elyas (Deutsch), Diyanet Vakfı (Türkisch), Saheeh International (Englisch), Elmir Kuliev (Russisch), über Tanzil. Wort für Wort: Quranic Universal Library (Tarteel), türkische Fassung überarbeitet von furkancemalcaliskan. Cevşen-i Kebîr: alperenugus/Cevsen (CC BY 4.0). Schrift: Scheherazade New von SIL (OFL).</p>
+<p class="foot">Koran, türkischer Mushaf: Diyanet İşleri Başkanlığı, aufbereitet von alperenugus/Kuran (CC BY 4.0). Medina-Mushaf: Tanzil. Übersetzungen: A. S. F. Bubenheim und N. Elyas (Deutsch), Diyanet Vakfı (Türkisch), Saheeh International (Englisch), Elmir Kuliev (Russisch), über Tanzil. Wort für Wort: Quranic Universal Library (Tarteel), türkische Fassung überarbeitet von furkancemalcaliskan. Cevşen-i Kebîr: alperenugus/Cevsen (CC BY 4.0). Hadith: Sahih al-Buhari aus fawazahmed0/hadith-api (gemeinfrei). Gebetszeiten berechnet mit adhan-js (MIT). Schrift: Scheherazade New von SIL (OFL).</p>
 </main>
+<script src="js/adhan.min.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>

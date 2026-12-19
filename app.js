@@ -315,16 +315,83 @@ function renderTabs(){
   $('tabAdmin').hidden=!(A&&A.is_host);
   $('tabs').hidden=$('today').hidden=!loggedIn();
 }
-const VIEWS=['koran','cevsen','woerter','verwaltung','konto'];
+// ---------- Start: Gebetszeiten ----------
+const CITIES=[['Berlin',52.520,13.405,'Europe/Berlin'],['Hamburg',53.551,9.994,'Europe/Berlin'],['München',48.137,11.575,'Europe/Berlin'],['Köln',50.938,6.960,'Europe/Berlin'],['Frankfurt am Main',50.110,8.682,'Europe/Berlin'],['Stuttgart',48.776,9.183,'Europe/Berlin'],['Düsseldorf',51.228,6.773,'Europe/Berlin'],['Dortmund',51.514,7.468,'Europe/Berlin'],['Essen',51.456,7.012,'Europe/Berlin'],['Duisburg',51.435,6.763,'Europe/Berlin'],['Bochum',51.482,7.216,'Europe/Berlin'],['Gelsenkirchen',51.518,7.086,'Europe/Berlin'],['Wuppertal',51.256,7.151,'Europe/Berlin'],['Bielefeld',52.030,8.533,'Europe/Berlin'],['Bonn',50.737,7.098,'Europe/Berlin'],['Münster',51.961,7.626,'Europe/Berlin'],['Hannover',52.376,9.732,'Europe/Berlin'],['Bremen',53.079,8.802,'Europe/Berlin'],['Leipzig',51.340,12.375,'Europe/Berlin'],['Dresden',51.050,13.737,'Europe/Berlin'],['Nürnberg',49.452,11.077,'Europe/Berlin'],['Mannheim',49.487,8.466,'Europe/Berlin'],['Karlsruhe',49.007,8.404,'Europe/Berlin'],['Augsburg',48.371,10.898,'Europe/Berlin'],['Wiesbaden',50.078,8.240,'Europe/Berlin'],['Mainz',49.993,8.247,'Europe/Berlin'],['Kiel',54.323,10.123,'Europe/Berlin'],['Aachen',50.776,6.084,'Europe/Berlin'],['Wien',48.208,16.373,'Europe/Vienna'],['Linz',48.306,14.286,'Europe/Vienna'],['Salzburg',47.809,13.055,'Europe/Vienna'],['Zürich',47.377,8.541,'Europe/Zurich'],['Basel',47.560,7.589,'Europe/Zurich'],['Amsterdam',52.368,4.904,'Europe/Amsterdam'],['Rotterdam',51.924,4.478,'Europe/Amsterdam'],['Brüssel',50.850,4.352,'Europe/Brussels'],['Paris',48.857,2.352,'Europe/Paris'],['London',51.507,-0.128,'Europe/London'],['İstanbul',41.008,28.978,'Europe/Istanbul'],['Ankara',39.933,32.860,'Europe/Istanbul'],['İzmir',38.423,27.143,'Europe/Istanbul'],['Bursa',40.188,29.061,'Europe/Istanbul'],['Konya',37.871,32.485,'Europe/Istanbul'],['Kayseri',38.720,35.487,'Europe/Istanbul'],['Trabzon',41.003,39.717,'Europe/Istanbul'],['Erzurum',39.904,41.268,'Europe/Istanbul'],['Gaziantep',37.066,37.383,'Europe/Istanbul'],['Diyarbakır',37.914,40.231,'Europe/Istanbul'],['Antalya',36.897,30.713,'Europe/Istanbul'],['Adana',37.000,35.321,'Europe/Istanbul'],['Samsun',41.280,36.336,'Europe/Istanbul'],['Sivas',39.750,37.015,'Europe/Istanbul'],['Mekke',21.389,39.858,'Asia/Riyadh'],['Medine',24.467,39.611,'Asia/Riyadh'],['Moskau',55.756,37.617,'Europe/Moscow'],['Kasan',55.796,49.106,'Europe/Moscow']];
+const G=Object.assign({method:'Turkey',madhab:'shafi'},store.get(KEY+'-g',{}));
+const saveG=()=>store.set(KEY+'-g',G);
+const PRN=[['fajr','İmsak','Morgengebet'],['sunrise','Güneş','Sonnenaufgang'],['dhuhr','Öğle','Mittagsgebet'],['asr','İkindi','Nachmittagsgebet'],['maghrib','Akşam','Abendgebet'],['isha','Yatsı','Nachtgebet']];
+const gTz=()=>G.tz||Intl.DateTimeFormat().resolvedOptions().timeZone;
+function gDateIn(ms){const p=new Intl.DateTimeFormat('en-CA',{timeZone:gTz(),year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms)).split('-').map(Number);return new Date(p[0],p[1]-1,p[2])}
+function gCalc(date){const ad=window.adhan,c=new ad.Coordinates(G.lat,G.lng),p=(ad.CalculationMethod[G.method]||ad.CalculationMethod.Turkey)();
+  p.madhab=G.madhab==='hanafi'?ad.Madhab.Hanafi:ad.Madhab.Shafi;p.highLatitudeRule=ad.HighLatitudeRule.recommended(c);return new ad.PrayerTimes(c,date,p)}
+const gFmt=d=>d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',timeZone:gTz()});
+const gIn=ms=>{const m=Math.max(1,Math.round(ms/60000)),h=Math.floor(m/60);return 'in '+(h?h+' Std '+(m%60)+' Min':m+' Min')};
+function gShow(){
+  if(!$('gCity').options.length)$('gCity').innerHTML='<option value="">Stadt wählen …</option>'+CITIES.map((c,i)=>'<option value="'+i+'">'+esc(c[0])+'</option>').join('');
+  $('gCity').value=G.city!=null?String(G.city):'';$('gMethod').value=G.method;$('gMadhab').value=G.madhab;
+  $('gLoc').textContent=G.city==null&&G.lat!=null?'Standort aktualisieren':'Meinen Standort verwenden';
+  const b=$('gBody');
+  if(G.lat==null){$('gSub').textContent='Standort wählen';b.innerHTML='<p>Tippe auf <b>„Meinen Standort verwenden“</b> oder wähle oben eine Stadt. Dann siehst du hier die Gebetszeiten für heute.</p>';return}
+  if(!window.adhan){b.innerHTML='<p class="err">Die Gebetszeiten konnten nicht geladen werden.</p>';return}
+  const now=Date.now(),t=gCalc(gDateIn(now));
+  let next=PRN.find(([k])=>t[k].getTime()>now),when;
+  if(next)when=t[next[0]].getTime();else{const tm=gCalc(gDateIn(now+864e5));next=PRN[0];when=tm.fajr.getTime()}
+  const name=G.city!=null?CITIES[G.city][0]:'Dein Standort';
+  let hij='';try{hij=' · '+new Intl.DateTimeFormat('de-DE-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric',timeZone:gTz()}).format(new Date(now))}catch(e){}
+  $('gSub').textContent=name+' · '+new Date(now).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',timeZone:gTz()})+hij;
+  b.innerHTML='<div class="gnext">Nächste Zeit: <b>'+next[1]+'</b> um <b>'+gFmt(new Date(when))+'</b> <span>('+gIn(when-now)+')</span></div><div class="ptimes">'+
+    PRN.map(([k,tr,de])=>{const ms=t[k].getTime(),c=k===next[0]&&when===ms?' next':ms<now?' past':'';return '<div class="pt'+c+'"><span lang="tr">'+tr+'</span><b>'+gFmt(t[k])+'</b><small>'+de+'</small></div>'}).join('')+'</div>'+
+    (G.city!=null&&G.tz!==Intl.DateTimeFormat().resolvedOptions().timeZone?'<p class="sub">Zeiten in Ortszeit von '+esc(name)+'.</p>':'');
+}
+$('gLoc').onclick=()=>{
+  if(!navigator.geolocation){$('gBody').innerHTML='<p class="err">Dein Gerät kann den Standort nicht bestimmen. Bitte wähle oben eine Stadt.</p>';return}
+  $('gLoc').disabled=true;$('gLoc').textContent='Standort wird bestimmt …';
+  navigator.geolocation.getCurrentPosition(p=>{G.lat=+p.coords.latitude.toFixed(3);G.lng=+p.coords.longitude.toFixed(3);G.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;G.city=null;saveG();$('gLoc').disabled=false;gShow()},
+    e=>{$('gLoc').disabled=false;gShow();$('gBody').insertAdjacentHTML('afterbegin','<p class="err">'+(e.code===1?'Der Zugriff auf den Standort wurde nicht erlaubt. Du kannst ihn in den Einstellungen des Browsers erlauben oder oben eine Stadt wählen.':'Der Standort konnte nicht bestimmt werden. Bitte versuche es noch einmal oder wähle oben eine Stadt.')+'</p>')},
+    {enableHighAccuracy:false,timeout:15000,maximumAge:36e5})};
+$('gCity').onchange=e=>{const i=e.target.value;if(i==='')return;const c=CITIES[+i];Object.assign(G,{city:+i,lat:c[1],lng:c[2],tz:c[3]});saveG();gShow()};
+$('gMethod').onchange=e=>{G.method=e.target.value;saveG();gShow()};
+$('gMadhab').onchange=e=>{G.madhab=e.target.value;saveG();gShow()};
+setInterval(()=>{if(lastView==='start'&&document.visibilityState==='visible')gShow()},30000);
+
+// ---------- Start: Hadith des Tages ----------
+const H_START='2026-12-19';
+const BOOK_TR=["Vahyin Başlangıcı","İman","İlim","Abdest","Gusül","Hayız","Teyemmüm","Namaz","Namaz Vakitleri","Ezan","Cuma","Korku Namazı","İki Bayram","Vitir","Yağmur Duası","Güneş Tutulması","Kur'an Secdeleri","Namazı Kısaltma","Teheccüd","Mekke ve Medine Mescidlerinde Namaz","Namazda Yapılan İşler","Namazda Yanılma","Cenazeler","Zekât","Hac","Umre","Muhsar","Av Cezası","Medine'nin Faziletleri","Oruç","Teravih","Kadir Gecesi","İtikâf","Alışveriş","Selem","Şuf'a","Kiralama","Havâle","Kefâlet","Vekâlet","Ziraat","Su Paylaşımı","Borçlar","Davalar","Lukata","Zulümler","Ortaklık","Rehin","Köle Azadı","Mükâteb","Hibe","Şahitlikler","Sulh","Şartlar","Vasiyetler","Cihad","Humus","Cizye","Yaratılışın Başlangıcı","Peygamberler","Menâkıb","Sahabenin Faziletleri","Ensâr'ın Faziletleri","Gazveler","Tefsir","Kur'an'ın Faziletleri","Nikâh","Talâk","Nafakalar","Yiyecekler","Akîka","Av ve Kesim","Kurbanlar","İçecekler","Hastalar","Tıp","Elbise","Edep","İzin İsteme","Dualar","Rikâk","Kader","Yeminler ve Adaklar","Yemin Kefâreti","Ferâiz","Hudûd","Diyetler","Mürtedler","İkrah","Hileler","Rüya Tabiri","Fitneler","Ahkâm","Temenni","Haber-i Vâhid","Kitap ve Sünnete Sarılma","Tevhid"];
+const BOOK_DE=["Beginn der Offenbarung","Glaube","Wissen","Gebetswaschung","Ganzkörperwaschung","Menstruation","Tayammum","Gebet","Gebetszeiten","Gebetsruf","Freitagsgebet","Gebet in Gefahr","Die zwei Feste","Witr-Gebet","Bittgebet um Regen","Finsternisse","Niederwerfung beim Koranlesen","Verkürzung des Gebets","Nachtgebet","Gebet in Mekka und Medina","Handlungen im Gebet","Vergesslichkeit im Gebet","Beerdigungen","Zakat","Hadsch","Umra","Verhinderte Pilger","Jagd während der Pilgerfahrt","Vorzüge Medinas","Fasten","Tarawih","Nacht der Bestimmung","I'tikaf","Handel","Vorauszahlung (Salam)","Vorkaufsrecht","Miete","Schuldübertragung","Bürgschaft","Vollmacht","Landwirtschaft","Wasserrechte","Darlehen","Streitigkeiten","Fundsachen","Unrecht","Partnerschaft","Pfand","Freilassung von Sklaven","Freikauf (Mukataba)","Geschenke","Zeugenaussagen","Versöhnung","Bedingungen","Testamente","Einsatz auf dem Weg Allahs","Ein Fünftel der Beute","Dschizya","Beginn der Schöpfung","Propheten","Vorzüge des Propheten","Gefährten des Propheten","Vorzüge der Ansar","Feldzüge","Koranauslegung","Vorzüge des Korans","Ehe","Scheidung","Unterhalt der Familie","Speisen","Aqiqa","Jagd und Schlachten","Opfertiere","Getränke","Kranke","Medizin","Kleidung","Gutes Benehmen","Um Erlaubnis bitten","Bittgebete","Herzerweichendes","Vorherbestimmung","Eide und Gelübde","Sühne für Eide","Erbrecht","Strafen","Blutgeld","Abtrünnige","Zwang","Listen","Traumdeutung","Prüfungen und Endzeit","Urteile","Wünsche","Nachrichten einzelner Personen","Festhalten an Koran und Sunna","Einheit Allahs"];
+let hMeta=null,hDay=null;
+const hToday=()=>days(H_START,today())+1;
+async function hShow(d){
+  hDay=d??hDay??hToday();if(hDay<1)hDay=1;
+  const lg=P.hl||(P.lang==='en'||P.lang==='ru'?P.lang:'tr');
+  ['tr','en','ru'].forEach(l=>$('hl-'+l).setAttribute('aria-pressed',l===lg));
+  if(hDay>hToday())hDay=Math.max(1,hToday());
+  $('hPrev').disabled=hDay<=1;$('hNext').disabled=hDay>=hToday();
+  $('hInfo').textContent=hDay===hToday()?'Heute':'Hadith vom '+fmt(dateOf(H_START,hDay));
+  try{
+    if(!hMeta)hMeta=await getJSON('data/h/meta.json');
+    const i=(hDay-1)%hMeta.n,arr=await getJSON('data/h/'+pad(Math.floor(i/100),3)+'.json'),x=arr[i%100];
+    let tx=x[{tr:3,en:4,ru:5}[lg]],note='';
+    if(!tx){tx=x[4]||x[3];note='<p class="sub">Für diesen Hadith gibt es keine Übersetzung in der gewählten Sprache. Hier steht eine andere.</p>'}
+    const b=x[1]-1;
+    $('hSub').textContent='Sahih al-Buhari, Nr. '+x[0]+(BOOK_TR[b]?' · '+BOOK_TR[b]+' ('+BOOK_DE[b]+')':'');
+    $('hText').innerHTML=note+'<div class="hadith" lang="'+(x[{tr:3,en:4,ru:5}[lg]]?lg:'en')+'">'+tx.split(/\n+/).map(p=>'<p>'+esc(p)+'</p>').join('')+'</div>'+
+      '<details class="har"><summary>Arabischer Text</summary><div class="arab">'+esc(x[2])+'</div></details>';
+  }catch(e){$('hText').innerHTML='<div class="loading">Der Hadith konnte nicht geladen werden. Bitte prüfe die Verbindung.</div>'}
+}
+['tr','en','ru'].forEach(l=>$('hl-'+l).onclick=()=>{P.hl=l;savePrefs();hShow()});
+$('hPrev').onclick=()=>hShow(hDay-1);$('hNext').onclick=()=>hShow(hDay+1);$('hToday').onclick=()=>hShow(hToday());
+
+const VIEWS=['start','koran','cevsen','woerter','verwaltung','konto'];
 let lastView='';
 function route(){
-  let v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'koran';
-  if(v==='verwaltung'&&!(A&&A.is_host))v='koran';
+  let v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'start';
+  if(v==='verwaltung'&&!(A&&A.is_host))v='start';
   if(!loggedIn())v='login';
   ['login',...VIEWS].forEach(x=>{$('v-'+x).hidden=x!==v;const y=$('v-'+x+'2');if(y)y.hidden=x!==v});
   document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   const first=v!==lastView;lastView=v;
   if(v==='login')showLogin();
+  if(v==='start'){gShow();hShow(first?hToday():hDay)}
   if(v==='koran'){kStats();kShow(first&&!kView?Math.max(1,kToday()):kView)}
   if(v==='cevsen')cShow(cView);
   if(v==='woerter')wShow();
@@ -373,7 +440,7 @@ $('lForm').onsubmit=async e=>{
   try{const r=await api(setupMode?'lp_setup':'lp_login',{u,p});
     if(r&&r.error)throw new Error(r.error);
     A={token:r.token,is_host:r.is_host,username:u};store.set(KEY+'-auth',A);PL=PLAN_DEFAULT;$('lPass').value=$('lPass2').value='';
-    S=Object.assign(fresh(),store.get(sKey(),{}));queue=[];renderTabs();await pull();if(!location.hash)location.hash='#koran';route();
+    S=Object.assign(fresh(),store.get(sKey(),{}));queue=[];renderTabs();await pull();location.hash='#start';route();
   }catch(err){$('lErr').textContent=err.message}
   $('lBtn').disabled=false;
 };
